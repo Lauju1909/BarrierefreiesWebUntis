@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "30.11.2026, 16:17 Uhr",
+  "lastUpdated": "04.12.2026, 13:58 Uhr",
   "source": "LWL-Von-Vincke-Schule Soest",
   "sourceUrl": "https://www.lwl-von-vincke-schule.de/de/aktuelles/speiseplane/",
   "weeks": [
@@ -667,6 +667,55 @@
           "menu3": "Gefüllter Wrap mit Falafel\nGemischter Salat, Paprika, Mais,\nCeasar- Dressing G,M\nObst",
           "extra": "",
           "dinner": "Geflügelfrisch wurst, Geflügel dauerwurst"
+        }
+      ]
+    },
+    {
+      "weekId": "kw51",
+      "kw": 51,
+      "label": "KW 51 (14.12. – 17.12.2026)",
+      "dateRange": "14.12.2026 bis 17.12.2026",
+      "isCurrent": false,
+      "days": [
+        {
+          "day": "Montag",
+          "date": "14.12.2026",
+          "breakfast": "",
+          "menu1": "Nudeln E,G Bolognese\nRinderhackfleischsoße C,G\ngeriebener Hartkäse\nbuntgemischter Salat mit Sauerrahmdressing M\nFruchtjoghurt M",
+          "menu2": "Nudeln E,G Bolognese\nRinderhackfleischsoße C,G\ngeriebener Hartkäse\nbuntgemischter Salat mit Sauerrahmdressing M\nFruchtjoghurt M",
+          "menu3": "Apfelpfannkuchen E,G,M\nVanillesoße M\nFruchtjoghurt M",
+          "extra": "Eine Salattheke mit diversen Salaten und Dressinge steht zur Selbstbedienung für Sie bereit",
+          "dinner": "Geflügelfrisch- wurst, Geflügel dauerwurst"
+        },
+        {
+          "day": "Dienstag",
+          "date": "15.12.2026",
+          "breakfast": "Edamer",
+          "menu1": "Schweineschnitzel E,G,H\npikant-würzige Paprikasoße 9,2\nErbsen und Möhrengemüse\ngebratene Drillinge\nMilchreis M",
+          "menu2": "Putenschnitzel E,G,H\npikant-würzige Paprikasoße 9,2\nErbsen und Möhrengemüse\ngebratene Drillinge\nMilchreis M",
+          "menu3": "bunte Gnocchipfanne\nRote Bete, Spinat,naturell\nTomaten-Gemüserahmsoße M,C,G\nSalatbeilage mit\nSauerrahmdressing M\nMilchreis M",
+          "extra": "Tagessuppe",
+          "dinner": "Geflügelfleischwurst am Stück\nGeflügelfrisch- wurst, Geflügel dauerwurst"
+        },
+        {
+          "day": "Mittwoch",
+          "date": "16.12.2026",
+          "breakfast": "Tilsiter\nFruchtjoghurt oder Fruchtquark speise",
+          "menu1": "Lachsfilet\nRahmspinat M\nSchmetterlingsnudeln G\nLotus-Creme G",
+          "menu2": "Lammragout C, D\nKartoffelgratin M\nBohnengemüse\nLotus-Creme",
+          "menu3": "2 vegane Schnitzel G,C\nvegetarische Bratensoße\nKohlrabigemüse\nSalzkartoffeln\nLotus-Creme",
+          "extra": "Eine Salattheke mit diversen Salaten und Dressinge steht zur Selbstbedienung für Sie bereit",
+          "dinner": "Gemischter Griechischer\nSalat\nM,G,C,E"
+        },
+        {
+          "day": "Donnerstag",
+          "date": "17.12.2026",
+          "breakfast": "Butterkäse oder\nMaasdamer",
+          "menu1": "Pikantes Kichererbsencurry, K M\nMöhre, Zucchini, Paprika\nBasmatireis\nSchmand M\nFrisches Obst",
+          "menu2": "Blumenkohlkäsemedaillon E,G,M\nKräuterdip M\nHerzoginkartoffeln\nSalatbeilage mit Cocktaildressing\nFrisches Obst",
+          "menu3": "Blumenkohlkäsemedaillon E,G,M\nKräuterdip M\nHerzoginkartoffeln\nSalatbeilage mit Cocktaildressing\nFrisches Obst",
+          "extra": "",
+          "dinner": "Geflügelfrisch- wurst, Geflügel dauerwurst"
         }
       ]
     }
