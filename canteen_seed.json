@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "07.12.2026, 16:26 Uhr",
+  "lastUpdated": "11.12.2026, 21:31 Uhr",
   "source": "LWL-Von-Vincke-Schule Soest",
   "sourceUrl": "https://www.lwl-von-vincke-schule.de/de/aktuelles/speiseplane/",
   "weeks": [
@@ -716,6 +716,55 @@
           "menu3": "Blumenkohlkäsemedaillon E,G,M\nKräuterdip M\nHerzoginkartoffeln\nSalatbeilage mit Cocktaildressing\nFrisches Obst",
           "extra": "",
           "dinner": "Geflügelfrisch- wurst, Geflügel dauerwurst"
+        }
+      ]
+    },
+    {
+      "weekId": "kw52",
+      "kw": 52,
+      "label": "KW 52 (21.12. – 24.12.2026)",
+      "dateRange": "21.12.2026 bis 24.12.2026",
+      "isCurrent": false,
+      "days": [
+        {
+          "day": "Montag",
+          "date": "21.12.2026",
+          "breakfast": "Gouda",
+          "menu1": "Geflügelreispfanne\nHähnchenfleisch\nReis\nGemüse\nTomatensauce\nNachtisch G, M",
+          "menu2": "Geflügelreispfanne\nHähnchenfleisch\nReis\nGemüse\nTomatensauce\nNachtisch G, M",
+          "menu3": "Penne G\nTomatensauce\nParmesan\nBlattsalate mit Joghurtdressing M\nNachtisch G,M",
+          "extra": "Eine Salattheke mit diversen Salaten und Dressinge stehen zur Selbstbedienung für Sie bereit",
+          "dinner": "Abendbeilage."
+        },
+        {
+          "day": "Dienstag",
+          "date": "22.12.2026",
+          "breakfast": "Edamer",
+          "menu1": "Schweineschnitzel G,E\nRahmsauce M\nSättigungsbeilagen\nBrokkoli\nNachtisch G,M",
+          "menu2": "Hähnchenschnitzel G,E\nPilzrahmsauce M\nSättigungsbeilage\nBrokkoli\nNachtisch G,M",
+          "menu3": "Kartoffeltaschen G,E\nHollandaise M\nBrokkoli\nNachtisch G,M",
+          "extra": "Tagessuppe",
+          "dinner": ""
+        },
+        {
+          "day": "Mittwoch",
+          "date": "23.12.2026",
+          "breakfast": "Tilsiter\nFruchtjoghurt oder Fruchtquark speise",
+          "menu1": "Abreise",
+          "menu2": "Abreise",
+          "menu3": "Abreise",
+          "extra": "",
+          "dinner": ""
+        },
+        {
+          "day": "Donnerstag",
+          "date": "24.12.2026",
+          "breakfast": "Butterkäse",
+          "menu1": "",
+          "menu2": "",
+          "menu3": "",
+          "extra": "",
+          "dinner": ""
         }
       ]
     }
