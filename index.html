@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Barrierefreies WebUntis – Für blinde und sehbehinderte Schülerinnen und Schüler</title>
+  <title>Barrierefreies Untis – Für blinde und sehbehinderte Schülerinnen und Schüler</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="theme-light font-normal" id="app-body">
@@ -27,15 +27,15 @@
       <div class="brand">
         <span class="app-icon emoji-icon" aria-hidden="true"><span class="emoji-icon" aria-hidden="true">🏫</span></span>
         <div class="brand-text">
-          <h1 data-i18n="appName">Barrierefreies WebUntis</h1>
-          <span class="school-tag" id="header-school-name">LWL-Berufskolleg Soest • Live aus WebUntis</span>
+          <h1 data-i18n="appName">Barrierefreies Untis</h1>
+          <span class="school-tag" id="header-school-name">LWL-Berufskolleg Soest • Live aus Untis</span>
         </div>
       </div>
       <div class="header-controls">
         <span id="live-sync-indicator" class="today-badge" style="border: 2px solid var(--accent-ok); background: rgba(21, 128, 61, 0.15);" aria-label="Synchronisationsstatus">
-          <span class="emoji-icon" aria-hidden="true">🟢 </span><span id="sync-status-text" data-i18n="statusReady">WebUntis bereit</span>
+          <span class="emoji-icon" aria-hidden="true">🟢 </span><span id="sync-status-text" data-i18n="statusReady">Untis bereit</span>
         </span>
-        <button type="button" class="btn btn-primary" id="btn-refresh" onclick="triggerManualSync()" title="Stundenplan jetzt von WebUntis aktualisieren (Taste A)">
+        <button type="button" class="btn btn-primary" id="btn-refresh" onclick="triggerManualSync()" title="Stundenplan jetzt von Untis aktualisieren (Taste A)">
           <span class="emoji-icon" aria-hidden="true">🔄</span>
           <span data-i18n="btnRefresh">Aktualisieren (A)</span>
         </button>
@@ -66,14 +66,14 @@
     <section class="section-card login-card" aria-labelledby="login-heading">
       <div style="text-align: center; margin-bottom: 20px;">
         <span class="emoji-icon" style="font-size: 48px;" aria-hidden="true">🔐</span>
-        <h2 id="login-heading" style="font-size: var(--font-size-xl); color: var(--text-primary); margin-top: 10px;" data-i18n="loginHeading">Barrierefreies WebUntis – Anmeldung</h2>
+        <h2 id="login-heading" style="font-size: var(--font-size-xl); color: var(--text-primary); margin-top: 10px;" data-i18n="loginHeading">Barrierefreies Untis – Anmeldung</h2>
         <p class="field-hint" style="font-size: var(--font-size-base); margin-top: 6px;" id="login-subtitle-school" data-i18n="loginSubtitle">
           Entwickelt für blinde und sehbehinderte Schülerinnen und Schüler (Förderschwerpunkt Sehen)
         </p>
       </div>
 
       <p style="margin-bottom: 20px; font-size: 16px; color: var(--text-secondary);" data-i18n="loginDesc">
-        Melde dich mit deinem Schul-Benutzernamen und Passwort an. Die App ruft deinen persönlichen Stundenplan, Raumwechsel, Vertretungen und Prüfungen direkt über die WebUntis-Schnittstelle ab.
+        Melde dich mit deinem Schul-Benutzernamen und Passwort an. Die App ruft deinen persönlichen Stundenplan, Raumwechsel, Vertretungen und Prüfungen direkt über die Untis-Schnittstelle ab.
       </p>
 
       <form id="form-login" onsubmit="handleLoginSubmit(event)" class="accessible-form">
@@ -86,16 +86,16 @@
             <option value="lwl-bk-soest">LWL-Berufskolleg Soest</option>
             <option value="von-vincke-schule">LWL-Von-Vincke-Schule Soest</option>
             <option value="bbw-soest">LWL-Berufsbildungswerk Soest (BBW)</option>
-            <option value="custom">Andere Schule in WebUntis suchen...</option>
+            <option value="custom">Andere Schule in Untis suchen...</option>
           </select>
 
           <!-- Suchbereich für alle anderen WebUntis Schulen -->
           <div id="login-school-search-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-subtle);">
             <label for="school-search-query" class="field-label" style="font-size: 14px;">
-              <strong><span data-i18n="loginSchoolSearchLabel">WebUntis Schulsuche (Name oder Ort):</span></strong>
+              <strong><span data-i18n="loginSchoolSearchLabel">Untis Schulsuche (Name oder Ort):</span></strong>
             </label>
             <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <input type="text" id="school-search-query" class="large-input" placeholder="z. B. Soest, Dortmund, Berufskolleg..." data-i18n-placeholder="loginSchoolSearchPlaceholder" onkeydown="if(event.key==='Enter'){event.preventDefault();executeSchoolSearch();}" aria-label="WebUntis Schulsuche">
+              <input type="text" id="school-search-query" class="large-input" placeholder="z. B. Soest, Dortmund, Berufskolleg..." data-i18n-placeholder="loginSchoolSearchPlaceholder" onkeydown="if(event.key==='Enter'){event.preventDefault();executeSchoolSearch();}" aria-label="Untis Schulsuche">
               <button type="button" class="btn btn-primary" onclick="executeSchoolSearch()" style="min-width: 110px;">
                 <span class="emoji-icon" aria-hidden="true">🔍 </span><span data-i18n="search">Suchen</span>
               </button>
@@ -276,7 +276,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 class="banner-title" id="timetable-view-title" data-i18n="timetableTitle">Stundenplan &amp; Vertretungen</h2>
-            <p class="banner-subtitle" data-i18n="timetableSubtitle">Echte Live-Daten aus WebUntis mit Räumen, Lehrkräften, Vertretungen und Entfällen.</p>
+            <p class="banner-subtitle" data-i18n="timetableSubtitle">Echte Live-Daten aus Untis mit Räumen, Lehrkräften, Vertretungen und Entfällen.</p>
           </div>
           <div style="display: flex; gap: 10px; align-items: center;">
             <span id="auto-refresh-timer-badge" class="field-hint" style="font-weight: bold;"></span>
@@ -333,7 +333,7 @@
 
       <!-- STUNDENPLAN-LISTE -->
       <section id="timetable-container" aria-live="polite">
-        <!-- Befüllt per JavaScript aus WebUntis -->
+        <!-- Befüllt per JavaScript aus Untis -->
       </section>
 
     </div>
@@ -384,7 +384,7 @@
 
       <!-- Container für Termine, gruppiert nach Monaten -->
       <section id="exams-list-container" aria-live="polite" aria-label="Terminliste für das gesamte Schuljahr">
-        <!-- Befüllt per JavaScript aus WebUntis getExams & getHolidays -->
+        <!-- Befüllt per JavaScript aus Untis getExams & getHolidays -->
       </section>
 
     </div>
@@ -398,7 +398,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 class="banner-title" data-i18n="homeworkTitle">Hausaufgaben, Klassenbucheinträge &amp; Lehrstoff</h2>
-            <p class="banner-subtitle" id="homework-banner-subtitle" data-i18n="homeworkSubtitle">Offizielle Klassenbucheinträge, Hausaufgaben und durchgenommener Unterrichtsstoff aus WebUntis.</p>
+            <p class="banner-subtitle" id="homework-banner-subtitle" data-i18n="homeworkSubtitle">Offizielle Klassenbucheinträge, Hausaufgaben und durchgenommener Unterrichtsstoff aus Untis.</p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="button" class="btn btn-primary" onclick="openAddHomeworkModal()" id="btn-add-hw" title="Eigene Hausaufgabe eintragen (Taste N)" aria-label="Eigene Hausaufgabe hinzufügen (Taste N)">
@@ -464,7 +464,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 class="banner-title" data-i18n="absencesTitle">Fehlzeiten &amp; Entschuldigungen</h2>
-            <p class="banner-subtitle" data-i18n="absencesSubtitle">Übersicht aller Fehltage, Fehlstunden und Entschuldigungsstatus aus WebUntis.</p>
+            <p class="banner-subtitle" data-i18n="absencesSubtitle">Übersicht aller Fehltage, Fehlstunden und Entschuldigungsstatus aus Untis.</p>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button type="button" class="btn btn-primary" onclick="toggleAbsenceComposer()" id="btn-compose-absence-toggle">
@@ -473,7 +473,7 @@
             <button type="button" class="btn btn-secondary" onclick="readAbsencesSummary()" aria-label="Fehlzeiten vorlesen">
               <span class="emoji-icon" aria-hidden="true">🔊 </span><span data-i18n="btnReadAbsences">Fehlzeiten vorlesen (V)</span>
             </button>
-            <button type="button" class="btn btn-secondary" onclick="performWebUntisSync()" title="Fehlzeiten aus WebUntis aktualisieren">
+            <button type="button" class="btn btn-secondary" onclick="performWebUntisSync()" title="Fehlzeiten aus Untis aktualisieren">
               <span class="emoji-icon" aria-hidden="true">🔄 </span>Aktualisieren (A)
             </button>
           </div>
@@ -584,7 +584,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 class="banner-title" id="messages-view-title" data-i18n="messagesTitle">Tagesnachrichten &amp; Mitteilungen</h2>
-            <p class="banner-subtitle" data-i18n="messagesSubtitle">Offizielle Schulinformationen, Tagesnachrichten und Mitteilungen an Lehrkräfte direkt aus WebUntis.</p>
+            <p class="banner-subtitle" data-i18n="messagesSubtitle">Offizielle Schulinformationen, Tagesnachrichten und Mitteilungen an Lehrkräfte direkt aus Untis.</p>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button type="button" class="btn btn-primary" onclick="toggleMessageComposer()" id="btn-compose-toggle">
@@ -611,7 +611,7 @@
             <div class="form-group">
               <label for="msg-recipient" class="field-label"><strong>Empfänger (Lehrkraft / Ansprechpartner):</strong> <span class="required-star">*</span></label>
               <select id="msg-recipient" class="large-select" required>
-                <!-- Wird dynamisch mit den 71 Lehrkräften aus WebUntis befüllt -->
+                <!-- Wird dynamisch mit den 71 Lehrkräften aus Untis befüllt -->
                 <option value="">-- Lehrkraft auswählen --</option>
               </select>
               <span class="field-hint">Wähle die Lehrkraft aus dem WebUntis-Lehrerverzeichnis.</span>
@@ -674,7 +674,7 @@
             <p class="banner-subtitle" data-i18n="gradesSubtitle">Offizieller WebUntis-Leistungsstand aller Schulfächer direkt aus dem Klassenbuch (vollautomatisch synchronisiert).</p>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary" onclick="performWebUntisSync()" id="btn-sync-grades" aria-label="Noten jetzt aus WebUntis synchronisieren">
+            <button type="button" class="btn btn-primary" onclick="performWebUntisSync()" id="btn-sync-grades" aria-label="Noten jetzt aus Untis synchronisieren">
               <span class="emoji-icon" aria-hidden="true">🔄 </span><strong><span data-i18n="btnSyncGrades">Aus WebUntis abrufen (A)</span></strong>
             </button>
             <button type="button" class="btn btn-secondary" onclick="readGradesSummary()" aria-label="Notenübersicht vorlesen">
@@ -802,13 +802,13 @@
 
       <div class="banner-header">
         <h2 class="banner-title" data-i18n="settingsTitle">Konto &amp; Einstellungen</h2>
-        <p class="banner-subtitle" data-i18n="settingsSubtitle">WebUntis-Verbindung verwalten, Anmeldedaten anpassen und Barrierefreiheit einstellen.</p>
+        <p class="banner-subtitle" data-i18n="settingsSubtitle">Untis-Verbindung verwalten, Anmeldedaten anpassen und Barrierefreiheit einstellen.</p>
       </div>
 
       <!-- 1. WEBUNTIS KONTO STATUS -->
       <section class="section-card" aria-labelledby="account-heading">
-        <h3 id="account-heading" style="font-size: var(--font-size-lg); margin-bottom: 8px;"><span class="emoji-icon" aria-hidden="true">👤 </span>Angemeldetes WebUntis-Konto</h3>
-        <p class="field-hint">Informationen zu deiner aktuellen WebUntis-Verbindung:</p>
+        <h3 id="account-heading" style="font-size: var(--font-size-lg); margin-bottom: 8px;"><span class="emoji-icon" aria-hidden="true">👤 </span>Angemeldetes Untis-Konto</h3>
+        <p class="field-hint">Informationen zu deiner aktuellen Untis-Verbindung:</p>
 
         <div style="background: var(--bg-surface-elevated); border: 2px solid var(--border-color); border-radius: var(--radius-md); padding: 18px; margin-top: 14px;">
           <p style="font-size: var(--font-size-base); margin-bottom: 6px;">
@@ -830,7 +830,7 @@
             <span class="emoji-icon" aria-hidden="true">🚪 </span><strong>Abmelden / Benutzer wechseln</strong>
           </button>
           <button type="button" class="btn btn-secondary" onclick="openOfficialWebUntis()">
-            <span class="emoji-icon" aria-hidden="true">🌐 </span>WebUntis Soest im Browser öffnen
+            <span class="emoji-icon" aria-hidden="true">🌐 </span>Untis Soest im Browser öffnen
           </button>
         </div>
       </section>
@@ -968,7 +968,7 @@
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
               <p style="font-size: var(--font-size-base); margin-bottom: 4px;">
-                Installierte Version: <strong id="app-version-display">v1.9.50</strong> (Barrierefreies WebUntis)             </p>
+                Installierte Version: <strong id="app-version-display">v1.9.50</strong> (Barrierefreies Untis)             </p>
               <p style="font-size: 14px; color: var(--text-muted);" id="update-status-detail">
                 Automatische Hintergrundaktualisierung über GitHub ist aktiv.
               </p>
@@ -1062,7 +1062,7 @@
 
   <!-- FOOTER -->
   <footer class="app-footer">
-    <p><strong data-i18n="appName">Barrierefreies WebUntis</strong> | <span data-i18n="footerText">Entwickelt für blinde und sehbehinderte Schülerinnen und Schüler</span></p>
+    <p><strong data-i18n="appName">Barrierefreies Untis</strong> | <span data-i18n="footerText">Entwickelt für blinde und sehbehinderte Schülerinnen und Schüler</span></p>
     <p style="margin-top: 4px;" data-i18n="footerSub">100% barrierefrei • Optimiert für NVDA, JAWS, Braillezeilen und Windows-Tastatursteuerung (WCAG 2.2 AAA)</p>
   </footer>
 

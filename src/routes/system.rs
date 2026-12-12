@@ -34,7 +34,7 @@ pub async fn notify_handler(
     Query(params): Query<NotifyParams>,
     body: Bytes,
 ) -> Response {
-    let mut title = params.title.unwrap_or_else(|| "Barrierefreies WebUntis".into());
+    let mut title = params.title.unwrap_or_else(|| "Barrierefreies Untis".into());
     let mut msg = params.msg.or(params.message).unwrap_or_default();
 
     if !body.is_empty() {
@@ -102,7 +102,7 @@ pub async fn version_handler(
     let ver = state.get_local_version();
     Json(json!({
         "version": ver,
-        "name": "Barrierefreies WebUntis"
+        "name": "Barrierefreies Untis"
     })).into_response()
 }
 

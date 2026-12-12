@@ -426,17 +426,17 @@ function playEarcon(type) {
 // =============================================================================
 const I18N = {
   "de": {
-    "appName": "Barrierefreies WebUntis",
-    "schoolLiveTag": "Live aus WebUntis",
-    "statusReady": "WebUntis bereit",
+    "appName": "Barrierefreies Untis",
+    "schoolLiveTag": "Live aus Untis",
+    "statusReady": "Untis bereit",
     "statusSyncing": "Synchronisiere...",
     "statusSynced": "Live: {time} Uhr",
     "statusOffline": "Offline-Modus",
     "statusError": "Fehler bei Synchronisation",
     "statusPleaseLogin": "Bitte anmelden",
-    "welcomeLoginSR": "Willkommen bei Barrierefreies WebUntis für blinde und sehbehinderte Schülerinnen und Schüler. Bitte melde dich mit deinen WebUntis-Zugangsdaten an.",
+    "welcomeLoginSR": "Willkommen bei Barrierefreies Untis für blinde und sehbehinderte Schülerinnen und Schüler. Bitte melde dich mit deinen WebUntis-Zugangsdaten an.",
     "btnRefresh": "Aktualisieren (A)",
-    "btnRefreshTitle": "Stundenplan jetzt von WebUntis aktualisieren (Taste A)",
+    "btnRefreshTitle": "Stundenplan jetzt von Untis aktualisieren (Taste A)",
     "btnReadAloud": "Vorlesen (V)",
     "btnReadAloudTitle": "Stundenplan laut vorlesen (Taste V)",
     "btnLogout": "Abmelden",
@@ -496,7 +496,7 @@ const I18N = {
     "readDayAloud": "Tag vorlesen (V)",
     "readDayAloudTitle": "Diesen Tag laut vorlesen (Taste V)",
     "timetableTitle": "Stundenplan & Vertretungen",
-    "timetableSubtitle": "Echte Live-Daten aus WebUntis mit Räumen, Lehrkräften, Vertretungen und Entfällen.",
+    "timetableSubtitle": "Echte Live-Daten aus Untis mit Räumen, Lehrkräften, Vertretungen und Entfällen.",
     "statusRegular": "Regulär",
     "statusCancelled": "Entfall",
     "statusSubstitute": "Vertretung",
@@ -538,7 +538,7 @@ const I18N = {
     "readExamsTitle": "Alle Termine und Klausuren laut vorlesen (Taste V)",
     "noExamsFound": "Keine Klausuren gefunden",
     "homeworkTitle": "Hausaufgaben, Klassenbucheinträge & Lehrstoff",
-    "homeworkSubtitle": "Offizielle Klassenbucheinträge, Hausaufgaben und durchgenommener Unterrichtsstoff aus WebUntis.",
+    "homeworkSubtitle": "Offizielle Klassenbucheinträge, Hausaufgaben und durchgenommener Unterrichtsstoff aus Untis.",
     "addHomeworkBtn": "Hausaufgabe hinzufügen (N)",
     "syncCloudBtn": "Internet-Sync",
     "exportHwBtn": "Teilen / Android",
@@ -555,7 +555,7 @@ const I18N = {
     "markUndone": "Wiedereröffnen",
     "delete": "Löschen",
     "absencesTitle": "Fehlzeiten & Entschuldigungen",
-    "absencesSubtitle": "Übersicht aller Fehltage, Fehlstunden und Entschuldigungsstatus aus WebUntis.",
+    "absencesSubtitle": "Übersicht aller Fehltage, Fehlstunden und Entschuldigungsstatus aus Untis.",
     "btnAbsenceToggle": "Krankmeldung / Fehlzeit erfassen (K)",
     "btnReadAbsences": "Fehlzeiten vorlesen (V)",
     "btnSyncAbsences": "Aktualisieren (A)",
@@ -576,7 +576,7 @@ const I18N = {
     "statusUnexcused": "Unentschuldigt",
     "statusOpen": "Offen",
     "messagesTitle": "Tagesnachrichten & Mitteilungen",
-    "messagesSubtitle": "Offizielle Schulinformationen, Tagesnachrichten und Mitteilungen an Lehrkräfte direkt aus WebUntis.",
+    "messagesSubtitle": "Offizielle Schulinformationen, Tagesnachrichten und Mitteilungen an Lehrkräfte direkt aus Untis.",
     "btnComposeToggle": "Neue Mitteilung verfassen",
     "btnReadMessages": "Mitteilungen vorlesen (V)",
     "btnSyncMessages": "Aktualisieren",
@@ -657,7 +657,7 @@ const I18N = {
     "archiveHint": "Alle aus dieser App versendeten Nachrichten und Vorschläge auf einen Blick:",
     "btnArchiveRefresh": "Aktualisieren",
     "btnArchiveClear": "Archiv leeren",
-    "loginHeading": "Barrierefreies WebUntis – Anmeldung",
+    "loginHeading": "Barrierefreies Untis – Anmeldung",
     "loginSubtitle": "Entwickelt für blinde und sehbehinderte Schülerinnen und Schüler (Förderschwerpunkt Sehen)",
     "loginDesc": "Melde dich mit deinem Schul-Benutzernamen und Passwort an. Die App ruft deinen persönlichen Stundenplan, Raumwechsel, Vertretungen und Prüfungen direkt über die WebUntis-Schnittstelle ab.",
     "loginSchoolStep": "1. Schule auswählen:",
@@ -705,15 +705,15 @@ const I18N = {
     "footerSub": "100% barrierefrei • Optimiert für NVDA, JAWS, Braillezeilen und Windows-Tastatursteuerung (WCAG 2.2 AAA)"
   },
   "en": {
-    "appName": "Accessible WebUntis",
-    "schoolLiveTag": "Live from WebUntis",
-    "statusReady": "WebUntis ready",
+    "appName": "Accessible Untis",
+    "schoolLiveTag": "Live from Untis",
+    "statusReady": "Untis ready",
     "statusSyncing": "Synchronizing...",
     "statusSynced": "Live: {time}",
     "statusOffline": "Offline mode",
     "statusError": "Sync error",
     "statusPleaseLogin": "Please log in",
-    "welcomeLoginSR": "Welcome to Accessible WebUntis for blind and visually impaired students. Please log in with your WebUntis credentials.",
+    "welcomeLoginSR": "Welcome to Accessible Untis for blind and visually impaired students. Please log in with your WebUntis credentials.",
     "btnRefresh": "Refresh (A)",
     "btnRefreshTitle": "Refresh timetable from WebUntis now (Key A)",
     "btnReadAloud": "Read aloud (V)",
@@ -936,7 +936,7 @@ const I18N = {
     "archiveHint": "All messages and suggestions sent from this app at a glance:",
     "btnArchiveRefresh": "Refresh",
     "btnArchiveClear": "Clear archive",
-    "loginHeading": "Accessible WebUntis – Login",
+    "loginHeading": "Accessible Untis – Login",
     "loginSubtitle": "Developed for blind and visually impaired students",
     "loginDesc": "Log in with your school username and password. The app retrieves your personal timetable, room changes, substitutions, and exams directly via the WebUntis interface.",
     "loginSchoolStep": "1. Select school:",
@@ -2135,7 +2135,7 @@ async function handleLoginSubmit(e) {
 
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerHTML = '<span class="emoji-icon">⏳</span> <strong>Verbinde mit WebUntis...</strong>';
+    submitBtn.innerHTML = '<span class="emoji-icon">⏳</span> <strong>Verbinde mit Untis...</strong>';
   }
 
   if (statusBox) {
@@ -2176,7 +2176,7 @@ async function handleLoginSubmit(e) {
         if (lastLoginAuthError.code === -8504 || (lastLoginAuthError.message && lastLoginAuthError.message.toLowerCase().includes('bad credentials'))) {
           errDetail = 'Benutzername oder Passwort ist nicht korrekt. Bitte achte darauf, dass der Benutzername ohne Tippfehler eingegeben wird.';
         } else if (lastLoginAuthError.code === -8520) {
-          errDetail = 'Dein WebUntis-Konto ist vorübergehend gesperrt. Bitte wende dich an das Schulsekretariat.';
+          errDetail = 'Dein Untis-Konto ist vorübergehend gesperrt. Bitte wende dich an das Schulsekretariat.';
         } else if (lastLoginAuthError.message) {
           errDetail = `WebUntis meldet: ${lastLoginAuthError.message}`;
         }
@@ -2205,7 +2205,7 @@ async function handleLoginSubmit(e) {
     if (statusBox) {
       statusBox.style.display = 'block';
       const errMsg = isNativeApp()
-        ? 'Verbindung zum WebUntis-Server fehlgeschlagen. Bitte prüfe deine Internetverbindung oder versuche es in Kürze erneut.'
+        ? 'Verbindung zum Untis-Server fehlgeschlagen. Bitte prüfe deine Internetverbindung oder versuche es in Kürze erneut.'
         : 'Die lokale WebUntis-Brücke ist nicht erreichbar. Bitte starte Barrierefreies_WebUntis.exe neu.';
       statusBox.innerHTML = `
         <div style="background: rgba(185, 28, 28, 0.1); border: 2px solid var(--accent-danger); padding: 14px; border-radius: 8px;">
@@ -2224,7 +2224,7 @@ async function handleLoginSubmit(e) {
 }
 
 function logoutUser() {
-  if (confirm('Möchtest du dich wirklich von WebUntis abmelden?')) {
+  if (confirm('Möchtest du dich wirklich von Untis abmelden?')) {
     appData.config.password = '';
     saveAppData();
     webuntisSessionId = null;
@@ -2520,7 +2520,7 @@ async function callWebUntisApi(method, params = {}, _isRetry = false) {
     }
   }
 
-  throw lastError || new Error('Keine Verbindung zum WebUntis-Server möglich.');
+  throw lastError || new Error('Keine Verbindung zum Untis-Server möglich.');
 }
 
 async function callWebUntisRest(endpoint, token = null, method = 'GET', body = null) {
@@ -3692,7 +3692,7 @@ async function performWebUntisSync(userOverride, passOverride) {
     function addUniqueExam(exItem) {
       if (!exItem || !exItem.date || !exItem.subject) return;
 
-      // Volle Fachbezeichnung dynamisch aus WebUntis-Metadaten expandieren
+      // Volle Fachbezeichnung dynamisch aus Untis-Metadaten expandieren
       const sTrim = String(exItem.subject).trim();
       if (subjectsMap[sTrim]) {
         const full = subjectsMap[sTrim];
@@ -4146,7 +4146,7 @@ async function performWebUntisSync(userOverride, passOverride) {
       });
     }
 
-    // Termine aus WebUntis NewsWidget / Schwarzes Brett hinzufügen
+    // Termine aus Untis NewsWidget / Schwarzes Brett hinzufügen
     if (newsRes && newsRes.result) {
       const articles = newsRes.result.articles || newsRes.result.newsOfTheDay || (Array.isArray(newsRes.result) ? newsRes.result : []);
       articles.forEach((art, idx) => {
@@ -4894,7 +4894,7 @@ async function performWebUntisSync(userOverride, passOverride) {
     newClassbook.sort((a, b) => new Date(b.date) - new Date(a.date));
     appData.classbook = newClassbook;
 
-    // Echte WebUntis-Mitteilungen verarbeiten
+    // Echte Untis-Mitteilungen verarbeiten
     if (restMessagesRes && restMessagesRes.incomingMessages && Array.isArray(restMessagesRes.incomingMessages)) {
       if (!appData.messages) appData.messages = [];
       const delSet = new Set((appData.deletedMessageIds || []).map(String));
@@ -5037,14 +5037,14 @@ async function performWebUntisSync(userOverride, passOverride) {
       }
     }
 
-    // Offizielle WebUntis-Noten & Fächer erfassen
+    // Offizielle Untis-Noten & Fächer erfassen
     if (restGradingRes && restGradingRes.data && Array.isArray(restGradingRes.data.lessons)) {
       appData.webuntisLessons = restGradingRes.data.lessons;
       appData.webuntisFinalMarks = restGradingRes.data.finalMarkByLessonId || {};
     }
     if (restGradeListRes && restGradeListRes.data && Array.isArray(restGradeListRes.data) && restGradeListRes.data.length > 0) {
       appData.webuntisGradeList = restGradeListRes.data;
-      logClient(`performWebUntisSync: ${restGradeListRes.data.length} offizielle Noten aus WebUntis erfasst.`);
+      logClient(`performWebUntisSync: ${restGradeListRes.data.length} offizielle Noten aus Untis erfasst.`);
     }
 
 
@@ -5125,7 +5125,7 @@ function updateSyncDisplay() {
 }
 
 function triggerManualSync() {
-  announceSR('Synchronisiere Stundenplan mit WebUntis...', 'polite');
+  announceSR('Synchronisiere Stundenplan mit Untis...', 'polite');
   performWebUntisSync().then(ok => {
     if (ok) {
       speak('Stundenplan erfolgreich aktualisiert.');
@@ -5724,7 +5724,7 @@ async function fetchWeekTimetable(startNum, endNum) {
       <div class="status-box" style="padding: 28px; text-align: center;">
         <span class="emoji-icon" style="font-size: 36px;" aria-hidden="true">⏳</span>
         <p style="font-size: var(--font-size-lg); font-weight: bold; margin-top: 10px;">Lade Stundenplan für die gewählte Schulwoche...</p>
-        <p class="field-hint">WebUntis wird abgefragt.</p>
+        <p class="field-hint">Untis wird abgefragt.</p>
       </div>
     `;
   }
@@ -6266,7 +6266,7 @@ function renderExams() {
         <div class="status-box" style="padding: 32px; text-align: center;">
           <span class="emoji-icon" style="font-size: 40px;" aria-hidden="true">📝</span>
           <h3 style="font-size: var(--font-size-lg); font-weight: bold; margin-top: 12px;">Keine Prüfungen in WebUntis eingetragen</h3>
-          <p class="field-hint" style="max-width: 520px; margin: 8px auto 0;">In deinem WebUntis-Konto sind aktuell keine Klausuren oder Prüfungen hinterlegt. Sobald deine Lehrkräfte oder das Schulbüro Arbeiten ansetzen, werden diese hier automatisch synchronisiert.</p>
+          <p class="field-hint" style="max-width: 520px; margin: 8px auto 0;">In deinem Untis-Konto sind aktuell keine Klausuren oder Prüfungen hinterlegt. Sobald deine Lehrkräfte oder das Schulbüro Arbeiten ansetzen, werden diese hier automatisch synchronisiert.</p>
           <button type="button" class="btn btn-secondary" style="margin-top: 16px;" onclick="setExamFilter('all')">
             Alle Termine & Ferien anzeigen
           </button>
@@ -6523,7 +6523,7 @@ function openLessonDetails(lessonId) {
 
   const initialLsText = lesson.lstext
     ? escHtml(lesson.lstext)
-    : '<span style="color: var(--text-muted); font-style: italic;">Wird aus WebUntis abgerufen...</span>';
+    : '<span style="color: var(--text-muted); font-style: italic;">Wird aus Untis abgerufen...</span>';
 
   // Titel setzen
   const titleEl = modal.querySelector('.modal-title');
@@ -6844,7 +6844,7 @@ function renderHomework() {
 
     html += `
       <div class="banner-header" style="padding: 12px 0; margin-bottom: 16px;">
-        <h3 class="section-subheading" style="margin: 0; font-size: 1.25rem;"><span class="emoji-icon" aria-hidden="true">📋 </span>Offizielle Klassenbucheinträge (${visibleClassregEvents.length} aus WebUntis)</h3>
+        <h3 class="section-subheading" style="margin: 0; font-size: 1.25rem;"><span class="emoji-icon" aria-hidden="true">📋 </span>Offizielle Klassenbucheinträge (${visibleClassregEvents.length} aus Untis)</h3>
         <p class="field-hint">Offizielle Beschlüsse, Sprecherwahlen und Ankündigungen deiner Klasse ${escHtml(appData.config.klasse || '')} live aus dem WebUntis-Klassenbuch.</p>
       </div>`;
 
@@ -6853,7 +6853,7 @@ function renderHomework() {
         <div class="empty-state" role="status" aria-live="polite">
           <span aria-hidden="true"><span class="emoji-icon" aria-hidden="true">📋</span></span>
           <h4 style="margin: 0; font-size: inherit; font-weight: bold;">Aktuell liegen keine offiziellen Klassenbucheinträge vor.</h4>
-          <p class="empty-hint">Neue Einträge von Lehrkräften werden automatisch aus WebUntis geladen.</p>
+          <p class="empty-hint">Neue Einträge von Lehrkräften werden automatisch aus Untis geladen.</p>
         </div>`;
     } else {
       visibleClassregEvents.forEach(ev => {
@@ -6901,7 +6901,7 @@ function renderHomework() {
     html += `
       <div class="banner-header" style="padding: 12px 0; margin-bottom: 16px;">
         <h3 class="section-subheading" style="margin: 0; font-size: 1.25rem;"><span class="emoji-icon" aria-hidden="true">📖 </span>Durchgenommener Lehrstoff (${classbook.length} Unterrichtsstunden)</h3>
-        <p class="field-hint">Themen und behandelter Stoff der einzelnen Schulstunden aus WebUntis.</p>
+        <p class="field-hint">Themen und behandelter Stoff der einzelnen Schulstunden aus Untis.</p>
       </div>`;
 
     if (classbook.length === 0) {
@@ -6948,7 +6948,7 @@ function renderHomework() {
       <div class="empty-state" role="status" aria-live="polite">
         <span aria-hidden="true"><span class="emoji-icon" aria-hidden="true">📚</span></span>
         <h4 style="margin: 0; font-size: inherit; font-weight: bold;">Keine Hausaufgaben vorhanden.</h4>
-        <p class="empty-hint">Hausaufgaben werden automatisch aus WebUntis geladen. Du kannst oben auf <strong>„<span class="emoji-icon" aria-hidden="true">📋 </span>Klassenbucheinträge“</strong> klicken, um offizielle Beschlüsse und Einträge deiner Klasse zu sehen.</p>
+        <p class="empty-hint">Hausaufgaben werden automatisch aus Untis geladen. Du kannst oben auf <strong>„<span class="emoji-icon" aria-hidden="true">📋 </span>Klassenbucheinträge“</strong> klicken, um offizielle Beschlüsse und Einträge deiner Klasse zu sehen.</p>
       </div>`;
     return;
   }
@@ -7338,7 +7338,7 @@ function exportHomeworkJson() {
       if (navigator.canShare({ files: [file] })) {
         navigator.share({
           title: 'Hausaufgaben & Erledigt-Status',
-          text: 'Hausaufgaben-Export aus Barrierefreies WebUntis',
+          text: 'Hausaufgaben-Export aus Barrierefreies Untis',
           files: [file]
         }).catch(() => {
           triggerFileDownload(blob, fileName);
@@ -7892,7 +7892,7 @@ function renderAbsences() {
       <div class="empty-state" role="status" aria-live="polite">
         <span aria-hidden="true"><span class="emoji-icon" aria-hidden="true">✅</span></span>
         <h3 style="margin: 0; font-size: inherit; font-weight: bold;">Keine Fehlzeiten vorhanden.</h3>
-        <p class="empty-hint">Fehlzeiten werden automatisch aus WebUntis geladen oder können oben mit "Krankmeldung / Fehlzeit erfassen" eingetragen werden.</p>
+        <p class="empty-hint">Fehlzeiten werden automatisch aus Untis geladen oder können oben mit "Krankmeldung / Fehlzeit erfassen" eingetragen werden.</p>
       </div>`;
     return;
   }
@@ -8270,7 +8270,7 @@ function renderUrgentNotificationBanner() {
     summaryParts.push(`<span class="emoji-icon" aria-hidden="true">📝 </span>Nächste Klausur: ${nextExam.subject || 'Klausur'} (${daysLabel})`);
   }
   if (summaryEl) {
-    summaryEl.innerHTML = summaryParts.join(' • ') || 'Aktuelle Fristenübersicht aus WebUntis.';
+    summaryEl.innerHTML = summaryParts.join(' • ') || 'Aktuelle Fristenübersicht aus Untis.';
   }
 
   // Grid-Karten aufbauen
@@ -9631,7 +9631,7 @@ function getSubjectInfo(code, schoolYear = null) {
   const teachersMap = meta.teachersMap || {};
   const klassenMap = meta.klassenMap || {};
 
-  // 1. Schulfach-Vollname dynamisch aus WebUntis-Metadaten ermitteln
+  // 1. Schulfach-Vollname dynamisch aus Untis-Metadaten ermitteln
   let fullName = subjectsMap[trimmed] || '';
   if (!fullName) {
     for (const k in subjectsMap) {
@@ -9659,7 +9659,7 @@ function getSubjectInfo(code, schoolYear = null) {
     }
   }
 
-  // 3. Suche in webuntisLessons (aus WebUntis REST /api/classreg/grade/grading/list)
+  // 3. Suche in webuntisLessons (aus Untis REST /api/classreg/grade/grading/list)
   if (Array.isArray(appData.webuntisLessons)) {
     const wLesson = appData.webuntisLessons.find(l => {
       const s = (l.subject && (l.subject.name || l.subject.longName)) || l.subjectName || '';
@@ -9853,7 +9853,7 @@ function renderGradesView(fromSelect = false) {
   if (oralEl) oralEl.textContent = String(oralCount);
   if (gradedExamsEl) gradedExamsEl.textContent = `${writtenCount} KA / ${oralCount} SL`;
 
-  // Fächerliste ermitteln (100% dynamisch aus WebUntis: Noten, Stundenplan, Lessons)
+  // Fächerliste ermitteln (100% dynamisch aus Untis: Noten, Stundenplan, Lessons)
   let subjectCodes = [];
   const uniqueInGrades = [...new Set(activeGrades.map(g => g.subject).filter(Boolean))];
 
@@ -9861,7 +9861,7 @@ function renderGradesView(fromSelect = false) {
     // In vergangenen Schuljahren nur die Fächer anzeigen, für die in jenem Schuljahr tatsächlich Noten vorliegen
     subjectCodes = uniqueInGrades;
   } else {
-    // Im aktuellen Schuljahr: Alle Fächer aus WebUntis (Notenfächer + WebUntis-Stundenplan + webuntisLessons)
+    // Im aktuellen Schuljahr: Alle Fächer aus Untis (Notenfächer + WebUntis-Stundenplan + webuntisLessons)
     const liveSubjects = [];
     if (Array.isArray(appData.webuntisLessons) && appData.webuntisLessons.length > 0) {
       appData.webuntisLessons.forEach(l => {
@@ -9974,7 +9974,7 @@ function renderGradesView(fromSelect = false) {
         <div style="padding: 10px 14px; background: var(--bg-surface-elevated); border-radius: var(--radius-sm); margin: 10px 0; font-size: 13.5px;">
           ${officialMarkDisplay ? `
             <div style="color: #15803d; font-weight: bold;">
-              <span class="emoji-icon" aria-hidden="true">✅ </span>Offizielle Zeugnisnote aus WebUntis: <strong>${escHtml(officialMarkDisplay)}</strong>
+              <span class="emoji-icon" aria-hidden="true">✅ </span>Offizielle Zeugnisnote aus Untis: <strong>${escHtml(officialMarkDisplay)}</strong>
             </div>
           ` : (subjGrades.length > 0 ? `
             <div style="color: var(--text-secondary);">
