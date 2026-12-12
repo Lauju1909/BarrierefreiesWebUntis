@@ -1339,6 +1339,7 @@ function loadAppData() {
           : ((parsed.auth && parsed.auth.isLoggedIn) ? [] : [...DEFAULT_CLASSREG_EVENTS]),
         messages: (parsed.messages && Array.isArray(parsed.messages)) ? parsed.messages : [],
         deletedMessageIds: (parsed.deletedMessageIds && Array.isArray(parsed.deletedMessageIds)) ? parsed.deletedMessageIds : [],
+        deletedMessageStates: (parsed.deletedMessageStates && typeof parsed.deletedMessageStates === 'object') ? parsed.deletedMessageStates : {},
         hiddenHomeworkIds: (parsed.hiddenHomeworkIds && Array.isArray(parsed.hiddenHomeworkIds)) ? parsed.hiddenHomeworkIds : [],
         metadata: (parsed.metadata && typeof parsed.metadata === 'object') ? parsed.metadata : null,
         customHomework: (parsed.customHomework && Array.isArray(parsed.customHomework)) ? parsed.customHomework : [],
@@ -1872,6 +1873,9 @@ function switchTab(tabId) {
     announceSR(t('srTab5'), 'polite');
   } else if (tabId === 'messages') {
     renderMessagesView();
+    if (!appData.messagePermissions || !appData.messagePermissions.checked || (Date.now() - (appData.messagePermissions.checkedAt || 0) > 300000)) {
+      loadWebUntisMessagePermissionsAndRecipients();
+    }
     announceSR(t('srTab6'), 'polite');
   } else if (tabId === 'grades') {
     renderGradesView();
@@ -2637,6 +2641,122 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
     } catch (e) {}
   }
   return null;
+}
+
+async function callWebUntisRestDetailed(endpoint, token = null, method = 'GET', body = null) {
+  const srv = (appData.config && appData.config.server) || 'lwl-bk-soest.webuntis.com';
+  const sch = (appData.config && appData.config.schoolShort) || 'lwl-bk-soest';
+
+  let ep = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
+  if (ep.startsWith('/WebUntis/')) {
+    ep = ep.substring(9);
+  }
+  if (!ep.includes('school=')) {
+    ep += (ep.includes('?') ? '&' : '?') + 'school=' + sch;
+  }
+  const directUrl = `https://${srv}/WebUntis${ep}`;
+
+  const endpoints = [];
+  const isNative = isNativeApp();
+  if (isNative) {
+    endpoints.push(directUrl);
+  } else {
+    if (window.location.origin && window.location.origin.startsWith('http') && !window.location.origin.includes('localhost:48250') && !window.location.origin.includes('127.0.0.1:48250')) {
+      endpoints.push(window.location.origin + '/api/webuntis');
+    }
+    endpoints.push('http://127.0.0.1:48250/api/webuntis');
+    endpoints.push('http://localhost:48250/api/webuntis');
+  }
+
+  let lastResult = { ok: false, status: 0, data: null, errorText: 'Keine Verbindung zu Untis' };
+
+  for (const epUrl of endpoints) {
+    try {
+      const isDirect = epUrl.startsWith('https://' + srv);
+      const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json, text/plain, */*',
+        'User-Agent': 'WebUntis/Mobile (Android; de)'
+      };
+      if (!isDirect) {
+        headers['X-School'] = sch;
+        headers['X-Server'] = srv;
+        headers['X-Endpoint'] = endpoint;
+      }
+      const tenantIdVal = (appData.config && appData.config.tenantId) || (sch === 'lwl-bk-soest' ? '5238400' : '');
+      const cookieParts = [];
+      if (tenantIdVal) {
+        headers['tenant-id'] = tenantIdVal;
+        cookieParts.push(`Tenant-Id=${tenantIdVal}`);
+      }
+      try { cookieParts.push(`schoolname=_${btoa(sch)}`); } catch (_) {}
+      if (webuntisSessionId) {
+        headers['X-JSESSIONID'] = webuntisSessionId;
+        cookieParts.push(`JSESSIONID=${webuntisSessionId}`);
+      }
+      if (cookieParts.length > 0) headers['Cookie'] = cookieParts.join('; ');
+      if (appData.config && appData.config.appSharedSecret) {
+        headers['X-Untis-Secret'] = appData.config.appSharedSecret;
+        headers['X-Untis-User'] = appData.config.username;
+      }
+      if (token && typeof token === 'string' && token.startsWith('eyJ')) {
+        headers['Authorization'] = `Bearer ${token.trim()}`;
+      }
+      headers['x-webuntis-api-school-year-id'] = String((appData.schoolYear && appData.schoolYear.id) || 18);
+
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp && isDirect) {
+        const reqData = body ? (typeof body === 'string' ? JSON.parse(body) : body) : undefined;
+        const capRes = await window.Capacitor.Plugins.CapacitorHttp.request({
+          url: epUrl,
+          method: method || 'GET',
+          headers,
+          data: reqData
+        });
+        const raw = capRes.data;
+        const isHtml = typeof raw === 'string' && /^\s*<(?:!doctype|html)/i.test(raw);
+        let parsed = raw;
+        if (typeof raw === 'string' && !isHtml && raw.trim()) {
+          try { parsed = JSON.parse(raw); } catch (_) {}
+        }
+        if (capRes.status >= 200 && capRes.status < 300 && !isHtml) {
+          return { ok: true, status: capRes.status, data: parsed, errorText: '' };
+        }
+        lastResult = {
+          ok: false,
+          status: capRes.status || 0,
+          data: isHtml ? null : parsed,
+          errorText: isHtml ? 'HTML-Antwort (Sitzung abgelaufen)' : (typeof raw === 'string' ? raw.slice(0, 200) : JSON.stringify(raw || '').slice(0, 200))
+        };
+        if (capRes.status >= 400 && capRes.status < 500) return lastResult;
+        continue;
+      }
+
+      const fetchOpts = { method: method || 'GET', headers };
+      if (body && (method === 'POST' || method === 'PUT')) {
+        fetchOpts.body = typeof body === 'string' ? body : JSON.stringify(body);
+      }
+      const res = await fetch(epUrl, fetchOpts);
+      const textData = await res.text();
+      const isHtml = /^\s*<(?:!doctype|html)/i.test(textData);
+      let parsed = null;
+      if (!isHtml && textData.trim()) {
+        try { parsed = JSON.parse(textData); } catch (_) { parsed = textData; }
+      }
+      if (res.ok && !isHtml) {
+        return { ok: true, status: res.status, data: parsed, errorText: '' };
+      }
+      lastResult = {
+        ok: false,
+        status: res.status,
+        data: parsed,
+        errorText: isHtml ? 'HTML-Antwort (Sitzung abgelaufen)' : textData.slice(0, 200)
+      };
+      if (res.status >= 400 && res.status < 500) return lastResult;
+    } catch (e) {
+      lastResult = { ok: false, status: 0, data: null, errorText: e && e.message ? e.message : 'Netzwerkfehler' };
+    }
+  }
+  return lastResult;
 }
 
 function normalizeToIsoDate(d) {
@@ -5098,6 +5218,7 @@ async function performWebUntisSync(userOverride, passOverride) {
     try { renderHomework(); } catch (e) { logClient('renderHomework error: ' + (e.stack || e)); }
     try { renderAbsences(); } catch (e) { logClient('renderAbsences error: ' + (e.stack || e)); }
     try { renderMessagesView(); } catch (e) { logClient('renderMessagesView error: ' + (e.stack || e)); }
+    try { loadWebUntisMessagePermissionsAndRecipients(); } catch (e) {}
     try { renderGradesView(); } catch (e) { logClient('renderGradesView error: ' + (e.stack || e)); }
     try { renderUrgentNotificationBanner(); } catch (e) { logClient('renderUrgentNotificationBanner error: ' + (e.stack || e)); }
     try { triggerDesktopNotification(); } catch (e) { logClient('triggerDesktopNotification error: ' + (e.stack || e)); }
@@ -7509,17 +7630,40 @@ function mergeCompletedStates(baseMap, incomingMap) {
   return out;
 }
 
-async function publishHomeworkStateToRelay(keys, statesDelta) {
+function mergeDeletedMessageStates(baseMap, incomingMap) {
+  const out = Object.assign({}, baseMap || {});
+  if (!incomingMap || typeof incomingMap !== 'object') return out;
+  Object.keys(incomingMap).forEach(id => {
+    const inc = incomingMap[id];
+    if (!inc || typeof inc !== 'object') return;
+    const incTs = Number(inc.updatedAt) || 0;
+    const cur = out[id];
+    const curTs = (cur && Number(cur.updatedAt)) || 0;
+    if (!cur || incTs >= curTs) {
+      out[id] = { deleted: !!inc.deleted, updatedAt: incTs };
+    }
+  });
+  return out;
+}
+
+async function publishHomeworkStateToRelay(keys, statesDelta, deletedMessagesDelta = null) {
   if (!keys || !keys.user || keys.user === 'schueler') return;
   try {
     const topic = await getAccountSyncTopic(keys);
     const url = `https://ntfy.sh/${topic}`;
-    const bodyStr = JSON.stringify({
+    const payloadObj = {
       v: 2,
       userKey: keys.userKey,
-      states: statesDelta,
       ts: Date.now()
-    });
+    };
+    if (statesDelta && Object.keys(statesDelta).length > 0) {
+      payloadObj.states = statesDelta;
+    }
+    if (deletedMessagesDelta && Object.keys(deletedMessagesDelta).length > 0) {
+      payloadObj.deletedMessages = deletedMessagesDelta;
+    }
+    if (!payloadObj.states && !payloadObj.deletedMessages) return;
+    const bodyStr = JSON.stringify(payloadObj);
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
       await window.Capacitor.Plugins.CapacitorHttp.request({
         url,
@@ -7535,13 +7679,13 @@ async function publishHomeworkStateToRelay(keys, statesDelta) {
       });
     }
   } catch (e) {
-    console.warn('Homework relay publish note:', e);
+    console.warn('Account relay publish note:', e);
   }
 }
 
-async function fetchHomeworkStatesFromRelay(keys) {
-  const merged = {};
-  if (!keys || !keys.user || keys.user === 'schueler') return merged;
+async function fetchAccountSyncFromRelay(keys) {
+  const result = { states: {}, deletedMessages: {} };
+  if (!keys || !keys.user || keys.user === 'schueler') return result;
   try {
     const topic = await getAccountSyncTopic(keys);
     const url = `https://ntfy.sh/${topic}/json?poll=1&since=all`;
@@ -7555,7 +7699,7 @@ async function fetchHomeworkStatesFromRelay(keys) {
       const resp = await fetch(url, { cache: 'no-store' });
       if (resp.ok) text = await resp.text();
     }
-    if (!text) return merged;
+    if (!text) return result;
     text.split(/\r?\n/).forEach(line => {
       const t = line.trim();
       if (!t || !t.startsWith('{')) return;
@@ -7563,17 +7707,26 @@ async function fetchHomeworkStatesFromRelay(keys) {
         const env = JSON.parse(t);
         if (env && env.event === 'message' && typeof env.message === 'string') {
           const payload = JSON.parse(env.message);
-          if (payload && payload.userKey === keys.userKey && payload.states) {
-            const next = mergeCompletedStates(merged, payload.states);
-            Object.assign(merged, next);
+          if (payload && payload.userKey === keys.userKey) {
+            if (payload.states) {
+              result.states = mergeCompletedStates(result.states, payload.states);
+            }
+            if (payload.deletedMessages) {
+              result.deletedMessages = mergeDeletedMessageStates(result.deletedMessages, payload.deletedMessages);
+            }
           }
         }
       } catch (_) {}
     });
   } catch (e) {
-    console.warn('Homework relay fetch note:', e);
+    console.warn('Account relay fetch note:', e);
   }
-  return merged;
+  return result;
+}
+
+async function fetchHomeworkStatesFromRelay(keys) {
+  const res = await fetchAccountSyncFromRelay(keys);
+  return res.states;
 }
 
 async function syncCloudHomework(showNotification = false) {
@@ -7586,6 +7739,10 @@ async function syncCloudHomework(showNotification = false) {
     if (!appData.completedHomeworkStates || typeof appData.completedHomeworkStates !== 'object') {
       appData.completedHomeworkStates = {};
     }
+    if (!Array.isArray(appData.deletedMessageIds)) appData.deletedMessageIds = [];
+    if (!appData.deletedMessageStates || typeof appData.deletedMessageStates !== 'object') {
+      appData.deletedMessageStates = {};
+    }
     if (!Array.isArray(appData.customHomework)) appData.customHomework = [];
     if (!Array.isArray(appData.homework)) appData.homework = [];
 
@@ -7594,6 +7751,12 @@ async function syncCloudHomework(showNotification = false) {
       const sId = String(id);
       if (!appData.completedHomeworkStates[sId]) {
         appData.completedHomeworkStates[sId] = { done: true, updatedAt: 1 };
+      }
+    });
+    appData.deletedMessageIds.forEach(id => {
+      const sId = String(id);
+      if (sId.length > 3 && !appData.deletedMessageStates[sId]) {
+        appData.deletedMessageStates[sId] = { deleted: true, updatedAt: 1 };
       }
     });
     appData.homework.forEach(h => {
@@ -7625,10 +7788,12 @@ async function syncCloudHomework(showNotification = false) {
       return null;
     })();
 
-    const [data, relayStates] = await Promise.all([
+    const [data, relaySync] = await Promise.all([
       gistFetch,
-      fetchHomeworkStatesFromRelay(keys)
+      fetchAccountSyncFromRelay(keys)
     ]);
+    const relayStates = (relaySync && relaySync.states) || {};
+    const relayDeletedMsgs = (relaySync && relaySync.deletedMessages) || {};
 
     let cloudContent = { classes: {}, users: {} };
     if (data && data.files && data.files['cloud_sync.json'] && data.files['cloud_sync.json'].content) {
@@ -7688,7 +7853,42 @@ async function syncCloudHomework(showNotification = false) {
     // In cloudContent nur für das eigene Konto aktualisieren (alle anderen Konten bleiben unberührt!)
     cloudUser.completedHomeworkIds = appData.completedHomeworkIds;
     cloudUser.completedHomeworkStates = mergedStates;
+
+    // 3b. Gelöschte Mitteilungen ebenfalls kontobezogen (PC <-> Android) per Last-Write-Wins zusammenführen
+    const gistDeletedMsgs = {};
+    if (cloudUser && Array.isArray(cloudUser.deletedMessageIds)) {
+      cloudUser.deletedMessageIds.forEach(id => {
+        const sId = String(id);
+        if (sId.length > 3) gistDeletedMsgs[sId] = { deleted: true, updatedAt: 1 };
+      });
+    }
+    if (cloudUser && cloudUser.deletedMessageStates && typeof cloudUser.deletedMessageStates === 'object') {
+      Object.assign(gistDeletedMsgs, mergeDeletedMessageStates(gistDeletedMsgs, cloudUser.deletedMessageStates));
+    }
+    let mergedDeletedMsgs = mergeDeletedMessageStates(gistDeletedMsgs, appData.deletedMessageStates);
+    mergedDeletedMsgs = mergeDeletedMessageStates(mergedDeletedMsgs, relayDeletedMsgs);
+    appData.deletedMessageStates = mergedDeletedMsgs;
+
+    const deletedMsgSet = new Set(
+      Object.keys(mergedDeletedMsgs).filter(id => mergedDeletedMsgs[id] && mergedDeletedMsgs[id].deleted)
+    );
+    appData.deletedMessageIds = Array.from(deletedMsgSet);
+    cloudUser.deletedMessageIds = appData.deletedMessageIds;
+    cloudUser.deletedMessageStates = mergedDeletedMsgs;
     cloudUser.updatedAt = new Date().toISOString();
+
+    let messagesChangedBySync = false;
+    if (Array.isArray(appData.messages) && deletedMsgSet.size > 0) {
+      const beforeLen = appData.messages.length;
+      appData.messages = appData.messages.filter(m => {
+        const curId = String(m.id || '');
+        const rawId = curId.replace(/^webuntis-(?:inbox|news|sent)-/, '');
+        return !deletedMsgSet.has(curId) && !deletedMsgSet.has(rawId);
+      });
+      if (appData.messages.length !== beforeLen) {
+        messagesChangedBySync = true;
+      }
+    }
 
     // 4. Erledigt-Status auf alle geladenen Hausaufgaben exakt anwenden (inkl. Rückgängigmachen!)
     appData.homework.forEach(h => {
@@ -7739,6 +7939,9 @@ async function syncCloudHomework(showNotification = false) {
 
     saveAppData();
     renderHomework();
+    if (messagesChangedBySync && typeof renderMessagesView === 'function') {
+      renderMessagesView();
+    }
     renderUrgentNotificationBanner();
     updateTodayBadge();
     lastCloudSyncTime = new Date();
@@ -9237,18 +9440,9 @@ function renderMessagesView() {
     }
   });
 
-  // Empfänger-Dropdown im Sendeformular befüllen
-  const recipientSelect = document.getElementById('msg-recipient');
-  if (recipientSelect && recipientSelect.options.length <= 1) {
-    recipientSelect.innerHTML = '<option value="">-- Lehrkraft auswählen --</option>';
-    const teachers = getTeachersList().sort((a, b) => (a.longName || a.name || '').localeCompare(b.longName || b.name || ''));
-    teachers.forEach(t => {
-      const opt = document.createElement('option');
-      const displayName = `${t.longName || t.name}${t.foreName ? ' ' + t.foreName : ''} (${t.name || ''})`;
-      opt.value = displayName;
-      opt.textContent = displayName;
-      recipientSelect.appendChild(opt);
-    });
+  // Composer-Verfügbarkeit anhand echter Untis-Berechtigungen aktualisieren
+  if (typeof updateMessageComposerAvailability === 'function') {
+    updateMessageComposerAvailability();
   }
 
   // Filtern
@@ -9262,11 +9456,15 @@ function renderMessagesView() {
   }
 
   if (filtered.length === 0) {
+    const canSendNow = !!(appData.messagePermissions && appData.messagePermissions.canSend);
+    const emptyHintText = canSendNow
+      ? 'Klicke oben auf „Neue Mitteilung verfassen“, um eine echte Nachricht über Untis zu senden, oder aktualisiere die Nachrichten.'
+      : 'Klicke oben auf „Aktualisieren“, um die neuesten Tagesnachrichten und Mitteilungen aus Untis zu laden.';
     container.innerHTML = `
       <div class="empty-state" role="status" aria-live="polite">
         <span aria-hidden="true"><span class="emoji-icon" aria-hidden="true">💬</span></span>
         <h3 style="margin: 0; font-size: inherit; font-weight: bold;">Keine Mitteilungen in dieser Kategorie vorhanden.</h3>
-        <p class="empty-hint">Klicke oben auf „Neue Mitteilung verfassen“, um eine Nachricht an eine Lehrkraft zu senden, oder aktualisiere die Tagesnachrichten.</p>
+        <p class="empty-hint">${emptyHintText}</p>
       </div>`;
     return;
   }
@@ -9390,33 +9588,229 @@ async function deleteMessage(msgId) {
     }
   }
 
-  // 2. In Blacklist eintragen, damit sie bei zukünftigen WebUntis-Synchronisationen nie wieder erscheint
-  if (!appData.deletedMessageIds) appData.deletedMessageIds = [];
+  // 2. In Blacklist & Zeitstempel-Map eintragen (inkl. automatischem Geräte-Sync PC <-> Android)
+  if (!Array.isArray(appData.deletedMessageIds)) appData.deletedMessageIds = [];
+  if (!appData.deletedMessageStates || typeof appData.deletedMessageStates !== 'object') {
+    appData.deletedMessageStates = {};
+  }
+  const nowTs = Date.now();
+  const deletedDelta = {};
   if (!appData.deletedMessageIds.includes(sId)) {
     appData.deletedMessageIds.push(sId);
   }
-  if (untisId && !appData.deletedMessageIds.includes(untisId)) {
-    appData.deletedMessageIds.push(untisId);
+  appData.deletedMessageStates[sId] = { deleted: true, updatedAt: nowTs };
+  deletedDelta[sId] = { deleted: true, updatedAt: nowTs };
+
+  if (untisId) {
+    if (!appData.deletedMessageIds.includes(untisId)) {
+      appData.deletedMessageIds.push(untisId);
+    }
+    appData.deletedMessageStates[untisId] = { deleted: true, updatedAt: nowTs };
+    deletedDelta[untisId] = { deleted: true, updatedAt: nowTs };
   }
 
   // 3. Aus lokalem Speicher entfernen (exakte ID-Prüfung)
   appData.messages = (appData.messages || []).filter(m => {
     const curId = String(m.id || '');
-    return curId !== sId && (!untisId || (curId !== untisId && curId !== ('webuntis-inbox-' + untisId) && curId !== ('webuntis-news-' + untisId)));
+    return curId !== sId && (!untisId || (curId !== untisId && curId !== ('webuntis-inbox-' + untisId) && curId !== ('webuntis-news-' + untisId) && curId !== ('webuntis-sent-' + untisId)));
   });
   saveAppData();
+
+  // 3b. Sofort über Konto-Relay (PC <-> Android) und Cloud-Gist synchronisieren
+  try {
+    const keys = getCloudKeys();
+    publishHomeworkStateToRelay(keys, null, deletedDelta);
+    setTimeout(() => { syncCloudHomework(false); }, 300);
+  } catch (_) {}
 
   // 4. Anzeige in beiden Ansichten (Mitteilungen & Übersicht) sofort aktualisieren
   renderMessagesView();
   renderUrgentNotificationBanner();
 
   // 5. Screenreader- und Sprachausgabe-Bestätigung
-  const feedback = `Mitteilung ${title} wurde gelöscht.`;
+  const feedback = `Mitteilung ${title} wurde gelöscht und auf deinen Geräten synchronisiert.`;
   speak(feedback, true);
   announceSR(feedback, 'assertive');
 }
 
+let recipientSearchTimer = null;
+
+function updateMessageComposerAvailability() {
+  const btn = document.getElementById('btn-compose-toggle');
+  const card = document.getElementById('message-composer-card');
+  const note = document.getElementById('composer-permission-note');
+  const noteText = document.getElementById('composer-permission-note-text');
+  const perms = appData.messagePermissions || null;
+
+  if (!perms || !perms.checked) {
+    if (btn) btn.style.display = 'none';
+    if (card) card.style.display = 'none';
+    if (note) note.style.display = 'none';
+    return;
+  }
+
+  if (perms.canSend) {
+    if (btn) btn.style.display = '';
+    if (note) note.style.display = 'none';
+    populateRealMessageRecipients(appData.messageRecipients || []);
+  } else {
+    if (btn) btn.style.display = 'none';
+    if (card) card.style.display = 'none';
+    if (note && noteText) {
+      noteText.textContent = perms.reason || 'Deine Schule hat das Senden neuer Untis-Mitteilungen für Schülerkonten deaktiviert (nur Lesen möglich).';
+      note.style.display = 'block';
+    }
+  }
+}
+
+function populateRealMessageRecipients(recipients) {
+  const selectEl = document.getElementById('msg-recipient');
+  if (!selectEl) return;
+  const prevVal = selectEl.value;
+  selectEl.innerHTML = '<option value="">-- Empfänger aus Untis auswählen --</option>';
+
+  const list = Array.isArray(recipients) ? recipients : [];
+  if (list.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.disabled = true;
+    opt.textContent = 'Gib oben im Suchfeld einen Namen ein (z. B. Nachname der Lehrkraft)...';
+    selectEl.appendChild(opt);
+    return;
+  }
+
+  const seen = new Set();
+  list
+    .slice()
+    .sort((a, b) => String(a.displayName || '').localeCompare(String(b.displayName || ''), 'de'))
+    .forEach(r => {
+      const uid = r.userId || r.id;
+      if (!uid || seen.has(String(uid))) return;
+      seen.add(String(uid));
+      const opt = document.createElement('option');
+      opt.value = String(uid);
+      opt.dataset.recipientType = String(r.type || 'PERSON');
+      opt.dataset.displayName = String(r.displayName || r.name || uid);
+      const roleHint = r.role ? ` (${r.role})` : (r.subtitle ? ` (${r.subtitle})` : '');
+      opt.textContent = `${opt.dataset.displayName}${roleHint}`;
+      selectEl.appendChild(opt);
+    });
+
+  if (prevVal && Array.from(selectEl.options).some(o => o.value === prevVal)) {
+    selectEl.value = prevVal;
+  }
+}
+
+function normalizeUntisRecipientList(data) {
+  if (!data) return [];
+  const rawArr = Array.isArray(data)
+    ? data
+    : (data.recipients || data.users || data.persons || data.searchResults || data.items || []);
+  if (!Array.isArray(rawArr)) return [];
+  return rawArr
+    .map(item => {
+      const uid = item.userId || item.id || (item.user && item.user.id);
+      if (!uid) return null;
+      const displayName = item.displayName || item.longName || item.name || [item.foreName, item.lastName].filter(Boolean).join(' ') || `Nutzer ${uid}`;
+      return {
+        userId: Number(uid),
+        displayName: String(displayName).trim(),
+        type: String(item.type || 'PERSON').toUpperCase(),
+        role: item.role || item.subtitle || ''
+      };
+    })
+    .filter(Boolean);
+}
+
+async function searchUntisMessageRecipients(query) {
+  const q = String(query || '').trim();
+  const ep = q
+    ? `/api/rest/view/v1/messages/recipients/search?search=${encodeURIComponent(q)}`
+    : '/api/rest/view/v1/messages/recipients/search?search=';
+  const res = await callWebUntisRestDetailed(ep, null, 'GET');
+  if (res.ok && res.data) {
+    return normalizeUntisRecipientList(res.data);
+  }
+  if (!q) {
+    const fallback = await callWebUntisRestDetailed('/api/rest/view/v1/messages/recipients', null, 'GET');
+    if (fallback.ok && fallback.data) {
+      return normalizeUntisRecipientList(fallback.data);
+    }
+  }
+  return [];
+}
+
+function handleRecipientSearchInput(val) {
+  if (recipientSearchTimer) clearTimeout(recipientSearchTimer);
+  recipientSearchTimer = setTimeout(async () => {
+    const q = String(val || '').trim();
+    if (q.length < 2) {
+      populateRealMessageRecipients(appData.messageRecipients || []);
+      return;
+    }
+    const found = await searchUntisMessageRecipients(q);
+    if (found.length > 0) {
+      // Mit bestehender Liste zusammenführen, aber Treffer oben/sichtbar anzeigen
+      populateRealMessageRecipients(found);
+      announceSR(`${found.length} Empfänger in Untis gefunden.`, 'polite');
+    } else {
+      const localMatches = (appData.messageRecipients || []).filter(r =>
+        String(r.displayName || '').toLowerCase().includes(q.toLowerCase())
+      );
+      populateRealMessageRecipients(localMatches);
+    }
+  }, 300);
+}
+
+async function loadWebUntisMessagePermissionsAndRecipients() {
+  try {
+    const permRes = await callWebUntisRestDetailed('/api/rest/view/v1/messages/permissions', null, 'GET');
+    if (permRes.ok && permRes.data && typeof permRes.data === 'object') {
+      const p = permRes.data;
+      const canSend = !!(p.sendMessage || p.allowSendMessage || p.canSend || p.writeMessage);
+      appData.messagePermissions = {
+        checked: true,
+        canSend: canSend,
+        checkedAt: Date.now(),
+        reason: canSend ? '' : 'Deine Schule hat das Senden neuer Untis-Mitteilungen für Schülerkonten deaktiviert (nur Lesen möglich).'
+      };
+      if (canSend) {
+        const recs = await searchUntisMessageRecipients('');
+        if (recs.length > 0) {
+          appData.messageRecipients = recs;
+        }
+      }
+    } else if (permRes.status === 403 || permRes.status === 404 || permRes.status === 405) {
+      appData.messagePermissions = {
+        checked: true,
+        canSend: false,
+        checkedAt: Date.now(),
+        reason: 'Deine Schule hat das Senden neuer Untis-Mitteilungen für Schülerkonten deaktiviert (nur Lesen möglich).'
+      };
+    } else {
+      // Offline oder Sitzung noch nicht bereit: keine Fake-Sendeoption anbieten
+      if (!appData.messagePermissions) {
+        appData.messagePermissions = {
+          checked: true,
+          canSend: false,
+          checkedAt: Date.now(),
+          reason: 'Senden von Mitteilungen erst nach aktiver Untis-Anmeldung und Berechtigungsprüfung verfügbar.'
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('Untis message permissions check note:', e);
+  }
+  updateMessageComposerAvailability();
+}
+
 function toggleMessageComposer(forceState) {
+  if (forceState !== false && !(appData.messagePermissions && appData.messagePermissions.canSend)) {
+    const msg = 'Das Senden neuer Untis-Mitteilungen ist für dein Schülerkonto nicht freigeschaltet.';
+    speak(msg, true);
+    announceSR(msg, 'assertive');
+    return;
+  }
   const card = document.getElementById('message-composer-card');
   if (!card) return;
 
@@ -9424,69 +9818,126 @@ function toggleMessageComposer(forceState) {
   card.style.display = willShow ? 'block' : 'none';
 
   if (willShow) {
+    const statusBox = document.getElementById('composer-status-box');
+    if (statusBox) {
+      statusBox.style.display = 'none';
+      statusBox.innerHTML = '';
+    }
+    const searchEl = document.getElementById('msg-recipient-search');
     const rec = document.getElementById('msg-recipient');
-    if (rec) rec.focus();
-    announceSR('Mitteilungs-Formular geöffnet. Wähle eine Lehrkraft als Empfänger.', 'polite');
+    if (searchEl) searchEl.focus();
+    else if (rec) rec.focus();
+    announceSR('Mitteilungs-Formular geöffnet. Suche oder wähle einen Untis-Empfänger.', 'polite');
   }
 }
 
-function handleSendMessageSubmit(event) {
+async function handleSendMessageSubmit(event) {
   if (event && event.preventDefault) event.preventDefault();
 
   const recEl = document.getElementById('msg-recipient');
   const subjEl = document.getElementById('msg-subject');
   const textEl = document.getElementById('msg-text');
   const statusBox = document.getElementById('composer-status-box');
+  const submitBtn = document.getElementById('btn-submit-message');
 
-  if (!recEl || !recEl.value || !subjEl || !subjEl.value.trim() || !textEl || !textEl.value.trim()) {
-    alert('Bitte wähle einen Empfänger aus und fülle Betreff sowie Nachrichtentext aus.');
+  if (!(appData.messagePermissions && appData.messagePermissions.canSend)) {
+    const errText = 'Senden nicht möglich: Dein Untis-Konto hat keine Berechtigung zum Versenden von Mitteilungen.';
+    if (statusBox) {
+      statusBox.style.display = 'block';
+      statusBox.innerHTML = `<div class="alert-box" role="alert" style="padding: 10px 14px; border-left: 4px solid #dc2626; background: rgba(220,38,38,0.12);">${escHtml(errText)}</div>`;
+    }
+    speak(errText, true);
+    announceSR(errText, 'assertive');
     return;
   }
 
-  const recipient = recEl.value.trim();
+  if (!recEl || !recEl.value || !subjEl || !subjEl.value.trim() || !textEl || !textEl.value.trim()) {
+    alert('Bitte wähle einen Empfänger aus Untis aus und fülle Betreff sowie Nachrichtentext aus.');
+    return;
+  }
+
+  const recipientUserId = Number(recEl.value);
+  if (!Number.isFinite(recipientUserId) || recipientUserId <= 0) {
+    alert('Ungültiger Untis-Empfänger. Bitte wähle einen Empfänger aus der Untis-Liste aus.');
+    return;
+  }
+
+  const selectedOpt = recEl.options[recEl.selectedIndex];
+  const recipientName = (selectedOpt && (selectedOpt.dataset.displayName || selectedOpt.textContent)) || String(recipientUserId);
+  const recipientType = (selectedOpt && selectedOpt.dataset.recipientType) || 'PERSON';
   const subject = subjEl.value.trim();
   const text = textEl.value.trim();
 
-  const newMsg = {
-    id: 'msg-' + Date.now(),
-    type: 'sent',
-    sender: appData.config.username ? `Schüler (${appData.config.username})` : 'Laurin Schneider',
-    recipient: recipient,
+  const payload = {
     subject: subject,
-    text: text,
-    date: new Date().toISOString()
+    content: text,
+    recipient: {
+      type: 'NORMAL',
+      userRecipients: [
+        {
+          userId: recipientUserId,
+          type: recipientType
+        }
+      ]
+    },
+    allowMessageDeliveryByMail: false,
+    forbidReply: false
   };
 
-  if (!appData.messages) appData.messages = [];
-  appData.messages.unshift(newMsg);
-  saveAppData();
-
-  // Desktop Toast Notification
-  if (!(typeof isNativeApp === 'function' && isNativeApp())) {
-    const qTitle = encodeURIComponent('Mitteilung gesendet');
-    const qMsg = encodeURIComponent(`An ${recipient}: ${subject}`);
-    fetch(`/api/notify?title=${qTitle}&msg=${qMsg}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'Mitteilung gesendet',
-        message: `An ${recipient}: ${subject}`
-      })
-    }).catch(() => {});
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.setAttribute('aria-busy', 'true');
+  }
+  if (statusBox) {
+    statusBox.style.display = 'block';
+    statusBox.innerHTML = '<p role="status" style="margin:0;">⏳ Sende Mitteilung direkt an Untis...</p>';
   }
 
-  // Formular zurücksetzen und schließen
-  subjEl.value = '';
-  textEl.value = '';
-  recEl.selectedIndex = 0;
-  toggleMessageComposer(false);
+  try {
+    const res = await callWebUntisRestDetailed('/api/rest/view/v1/messages', null, 'POST', payload);
+    if (!res.ok) {
+      const reason = res.status === 403
+        ? 'Deine Schule erlaubt das Senden über dein Schülerkonto nicht (HTTP 403).'
+        : (res.status === 401
+          ? 'Deine Untis-Sitzung ist abgelaufen. Bitte aktualisiere oder melde dich neu an.'
+          : `Untis hat das Senden abgelehnt (Status ${res.status || 'Offline'}).`);
+      const errMsg = `Mitteilung wurde NICHT gesendet: ${reason}`;
+      if (statusBox) {
+        statusBox.style.display = 'block';
+        statusBox.innerHTML = `<div class="alert-box" role="alert" style="padding: 10px 14px; border-left: 4px solid #dc2626; background: rgba(220,38,38,0.12);">${escHtml(errMsg)}</div>`;
+      }
+      speak(errMsg, true);
+      announceSR(errMsg, 'assertive');
+      return;
+    }
 
-  renderMessagesView();
-  renderUrgentNotificationBanner();
+    // Echter Server-Erfolg: Formular leeren, schließen und echte Gesendet-Liste vom Server neu laden
+    subjEl.value = '';
+    textEl.value = '';
+    const searchEl = document.getElementById('msg-recipient-search');
+    if (searchEl) searchEl.value = '';
+    recEl.selectedIndex = 0;
+    toggleMessageComposer(false);
 
-  const successMsg = `Mitteilung an ${recipient} wurde erfolgreich erfasst und im Archiv gespeichert.`;
-  speak(successMsg, true);
-  announceSR(successMsg, 'assertive');
+    await syncMessagesAndNews();
+
+    const successMsg = `Mitteilung an ${recipientName} wurde erfolgreich über Untis gesendet.`;
+    speak(successMsg, true);
+    announceSR(successMsg, 'assertive');
+  } catch (err) {
+    const errMsg = `Fehler beim Senden über Untis: ${err && err.message ? err.message : 'Keine Verbindung'}. Die Mitteilung wurde nicht gesendet.`;
+    if (statusBox) {
+      statusBox.style.display = 'block';
+      statusBox.innerHTML = `<div class="alert-box" role="alert" style="padding: 10px 14px; border-left: 4px solid #dc2626; background: rgba(220,38,38,0.12);">${escHtml(errMsg)}</div>`;
+    }
+    speak(errMsg, true);
+    announceSR(errMsg, 'assertive');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute('aria-busy');
+    }
+  }
 }
 
 function filterMessages(type) {
@@ -9590,6 +10041,45 @@ async function syncMessagesAndNews() {
       }
     } catch (errMsgs) {
       console.warn('syncMessagesAndNews REST Messages Warnung:', errMsgs);
+    }
+
+    // 1b. Echte gesendete WebUntis-Mitteilungen (/api/rest/view/v1/messages/sent) & Sende-Berechtigung prüfen
+    try {
+      await loadWebUntisMessagePermissionsAndRecipients();
+      const sentRes = await callWebUntisRest('/api/rest/view/v1/messages/sent', null);
+      const sentList = (sentRes && (sentRes.sentMessages || sentRes.messages)) || (Array.isArray(sentRes) ? sentRes : []);
+      if (Array.isArray(sentList) && sentList.length > 0) {
+        if (!appData.messages) appData.messages = [];
+        const delSet = new Set((appData.deletedMessageIds || []).map(String));
+        sentList.forEach(m => {
+          const sId = String(m.id);
+          const id = `webuntis-sent-${sId}`;
+          if (delSet.has(sId) || delSet.has(id)) return;
+          let msgDateIso = '';
+          const rawDate = m.sentDateTime || m.sentDate || m.date || m.createDate;
+          if (rawDate) {
+            if (typeof rawDate === 'string' && rawDate.includes('T')) msgDateIso = rawDate;
+            else if (typeof rawDate === 'string' && rawDate.length >= 10) msgDateIso = new Date(rawDate).toISOString();
+          }
+          const recNames = Array.isArray(m.recipients)
+            ? m.recipients.map(r => r.displayName || r.name || '').filter(Boolean).join(', ')
+            : (m.recipient && (m.recipient.displayName || m.recipient.name)) || 'Untis-Empfänger';
+          const msgObj = {
+            id: id,
+            type: 'sent',
+            sender: appData.config.username || 'Ich',
+            recipient: recNames || 'Untis-Empfänger',
+            subject: m.subject || 'Gesendete Mitteilung',
+            text: m.contentPreview || m.content || m.body || '',
+            date: msgDateIso || new Date().toISOString()
+          };
+          const existingIdx = appData.messages.findIndex(x => x.id === id);
+          if (existingIdx >= 0) appData.messages[existingIdx] = msgObj;
+          else appData.messages.unshift(msgObj);
+        });
+      }
+    } catch (errSent) {
+      console.warn('syncMessagesAndNews Sent/Permissions Warnung:', errSent);
     }
 
     // 2. WebUntis getMessagesOfDay2017

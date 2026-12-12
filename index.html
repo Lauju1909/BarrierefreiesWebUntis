@@ -517,7 +517,7 @@
             <p class="banner-subtitle" data-i18n="messagesSubtitle">Offizielle Schulinformationen, Tagesnachrichten und Mitteilungen an Lehrkräfte direkt aus Untis.</p>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary" onclick="toggleMessageComposer()" id="btn-compose-toggle">
+            <button type="button" class="btn btn-primary" onclick="toggleMessageComposer()" id="btn-compose-toggle" style="display: none;">
               <span class="emoji-icon" aria-hidden="true">✍️ </span><strong><span data-i18n="btnComposeToggle">Neue Mitteilung verfassen</span></strong>
             </button>
             <button type="button" class="btn btn-secondary" onclick="readMessagesSummary()" aria-label="Mitteilungen vorlesen">
@@ -530,21 +530,29 @@
         </div>
       </div>
 
+      <!-- HINWEIS FALLS SCHÜLER-SENDEN IN UNTIS DEAKTIVIERT IST -->
+      <div id="composer-permission-note" class="section-card" style="display: none; padding: 12px 16px; margin-bottom: 14px; border-left: 4px solid var(--accent-secondary, #64748b);" role="status">
+        <p style="margin: 0; font-size: var(--font-size-sm);">
+          <span class="emoji-icon" aria-hidden="true">ℹ️ </span><span id="composer-permission-note-text">Prüfe Untis-Berechtigungen zum Senden von Mitteilungen...</span>
+        </p>
+      </div>
+
       <!-- FORMULAR ZUM VERFASSEN EINER NEUEN MITTEILUNG (EINKLAPPBAR) -->
       <section id="message-composer-card" class="section-card" style="display: none; border-color: var(--accent-primary);" aria-labelledby="composer-heading">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-          <h3 id="composer-heading" style="font-size: var(--font-size-lg); color: var(--accent-primary);"><span class="emoji-icon" aria-hidden="true">✍️ </span>Neue Mitteilung verfassen</h3>
+          <h3 id="composer-heading" style="font-size: var(--font-size-lg); color: var(--accent-primary);"><span class="emoji-icon" aria-hidden="true">✍️ </span>Neue Mitteilung über Untis senden</h3>
           <button type="button" class="btn btn-secondary" style="min-height: 36px; padding: 4px 10px;" onclick="toggleMessageComposer(false)" aria-label="Formular schließen"><span class="emoji-icon" aria-hidden="true">✕ </span>Schließen</button>
         </div>
         <form id="form-send-message" onsubmit="handleSendMessageSubmit(event)" class="accessible-form">
           <div class="form-row-2">
             <div class="form-group">
-              <label for="msg-recipient" class="field-label"><strong>Empfänger (Lehrkraft / Ansprechpartner):</strong> <span class="required-star">*</span></label>
+              <label for="msg-recipient-search" class="field-label"><strong>Empfänger in Untis suchen:</strong></label>
+              <input type="search" id="msg-recipient-search" class="large-input" placeholder="Name oder Kürzel eingeben (z. B. Feix)..." oninput="handleRecipientSearchInput(this.value)" style="margin-bottom: 8px;">
+              <label for="msg-recipient" class="field-label"><strong>Empfänger auswählen:</strong> <span class="required-star">*</span></label>
               <select id="msg-recipient" class="large-select" required>
-                <!-- Wird dynamisch mit den 71 Lehrkräften aus Untis befüllt -->
-                <option value="">-- Lehrkraft auswählen --</option>
+                <option value="">-- Empfänger aus Untis auswählen --</option>
               </select>
-              <span class="field-hint">Wähle die Lehrkraft aus dem WebUntis-Lehrerverzeichnis.</span>
+              <span class="field-hint">Echter Versand direkt über den Untis-Messenger an den ausgewählten Empfänger.</span>
             </div>
             <div class="form-group">
               <label for="msg-subject" class="field-label"><strong>Betreff:</strong> <span class="required-star">*</span></label>
