@@ -3,25 +3,18 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use std::fs;
-use crate::state::{dirs_sys_fallback, AppState};
+use crate::state::AppState;
 
 pub async fn get_homework_handler(
     State(state): State<AppState>,
 ) -> Response {
-    let hw_file = state.base_dir.join("custom_homework.json");
-    let mut content = String::new();
+    let hw_file = state.data_dir.join("custom_homework.json");
+    let mut content = if hw_file.is_file() {
+        fs::read_to_string(&hw_file).unwrap_or_default()
+    } else {
+        String::new()
+    };
 
-    if hw_file.is_file() {
-        content = fs::read_to_string(&hw_file).unwrap_or_default();
-    }
-    if content.trim().is_empty() {
-        if let Some(docs) = dirs_sys_fallback() {
-            let doc_file = docs.join("custom_homework.json");
-            if doc_file.is_file() {
-                content = fs::read_to_string(&doc_file).unwrap_or_default();
-            }
-        }
-    }
     if content.trim().is_empty() || serde_json::from_str::<serde_json::Value>(&content).is_err() {
         content = r#"{"classes":{},"users":{}}"#.to_string();
     }
@@ -46,22 +39,20 @@ pub async fn post_homework_handler(
         ).into_response();
     }
 
-    let hw_file = state.base_dir.join("custom_homework.json");
+    let hw_file = state.data_dir.join("custom_homework.json");
     let _ = fs::write(&hw_file, trimmed);
-
-    if let Some(docs) = dirs_sys_fallback() {
-        let doc_file = docs.join("custom_homework.json");
-        let _ = fs::write(doc_file, trimmed);
-    }
 
     // Background sync to Gist
     let state_clone = state.clone();
     let body_clone = trimmed.to_string();
     tokio::spawn(async move {
         let gist_id = "e66b5c70ca5ea38585985e43f2976fe8";
-        let token_file = state_clone.base_dir.join("cloud_token.txt");
+        let token_file = state_clone.data_dir.join("cloud_token.txt");
+        let base_token_file = state_clone.base_dir.join("cloud_token.txt");
         let mut token = if token_file.is_file() {
             fs::read_to_string(token_file).unwrap_or_default().trim().to_string()
+        } else if base_token_file.is_file() {
+            fs::read_to_string(base_token_file).unwrap_or_default().trim().to_string()
         } else {
             String::new()
         };
@@ -85,7 +76,7 @@ pub async fn post_homework_handler(
 
             let url = format!("https://api.github.com/gists/{}", gist_id);
             let _ = state_clone.http_client.patch(&url)
-                .header("User-Agent", "BarrierefreiesWebUntis-CloudSync")
+                .header("User-Agent", "BarrierefreiesUntis-CloudSync")
                 .header("Authorization", format!("Bearer {}", token))
                 .json(&patch_body)
                 .send()

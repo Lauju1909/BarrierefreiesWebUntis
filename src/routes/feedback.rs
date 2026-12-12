@@ -13,7 +13,7 @@ pub async fn send_feedback_handler(
     let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
     let entry = format!("\r\n[{}]\r\n{}\r\n----------------------------------\r\n", now, body);
 
-    let log_path = state.base_dir.join("Feedback_Archiv.txt");
+    let log_path = state.data_dir.join("Feedback_Archiv.txt");
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(log_path) {
         let _ = f.write_all(entry.as_bytes());
     }
@@ -39,7 +39,7 @@ pub async fn send_feedback_handler(
 pub async fn feedback_archive_handler(
     State(state): State<AppState>,
 ) -> Response {
-    let log_path = state.base_dir.join("Feedback_Archiv.txt");
+    let log_path = state.data_dir.join("Feedback_Archiv.txt");
     let content = fs::read_to_string(log_path).unwrap_or_default();
     Json(json!({
         "content": content
@@ -49,7 +49,7 @@ pub async fn feedback_archive_handler(
 pub async fn feedback_archive_clear_handler(
     State(state): State<AppState>,
 ) -> Response {
-    let log_path = state.base_dir.join("Feedback_Archiv.txt");
+    let log_path = state.data_dir.join("Feedback_Archiv.txt");
     let _ = fs::write(log_path, "");
     Json(json!({
         "status": "cleared"

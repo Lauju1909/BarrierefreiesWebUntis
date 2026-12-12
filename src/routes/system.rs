@@ -5,10 +5,52 @@ use axum::response::{IntoResponse, Json, Response};
 use serde::Deserialize;
 use serde_json::json;
 use std::fs;
+use std::path::Path;
 use std::time::Duration;
 use crate::state::{extract_version_from_json, is_newer_version, AppState, EMBEDDED_VERSION_JSON};
 
 const GITHUB_REPO: &str = "Lauju1909/BarrierefreiesWebUntis";
+
+const STRAY_APP_FILES: &[&str] = &[
+    "index.html",
+    "style.css",
+    "app.js",
+    "canteen_seed.json",
+    "version.json",
+    "webuntis_debug.log",
+    "custom_homework.json",
+    "Feedback_Archiv.txt",
+    "Feedback_Inbox.html",
+    "Barrierefreies_Untis.exe.old",
+    "Barrierefreies_Untis_Update.exe",
+    "Barrierefreies_WebUntis.exe.old",
+    "Barrierefreies_WebUntis_Update.exe",
+];
+
+/// Removes stray app files and old/duplicate app EXEs from a standalone user folder
+/// (never touches a dev repo containing Cargo.toml, and never touches unrelated user documents).
+pub fn cleanup_standalone_folder(base_dir: &Path, current_exe: &Path) {
+    if base_dir.join("Cargo.toml").is_file() {
+        return;
+    }
+
+    for name in STRAY_APP_FILES {
+        let p = base_dir.join(name);
+        if p.is_file() && p != current_exe {
+            let _ = fs::remove_file(p);
+        }
+    }
+
+    // If running Barrierefreies_Untis.exe, also remove an older duplicate Barrierefreies_WebUntis.exe in the same folder
+    if let Some(cur_name) = current_exe.file_name().and_then(|n| n.to_str()) {
+        if cur_name.eq_ignore_ascii_case("Barrierefreies_Untis.exe") {
+            let legacy = base_dir.join("Barrierefreies_WebUntis.exe");
+            if legacy.is_file() {
+                let _ = fs::remove_file(legacy);
+            }
+        }
+    }
+}
 
 pub async fn ping_handler() -> Response {
     Json(json!({"status": "ok"})).into_response()
@@ -85,13 +127,15 @@ pub async fn shutdown_handler(
 pub async fn version_handler(
     State(state): State<AppState>,
 ) -> Response {
-    let emb_v = extract_version_from_json(EMBEDDED_VERSION_JSON).unwrap_or_default();
-    let v_path = state.base_dir.join("version.json");
-    if let Ok(content) = fs::read_to_string(&v_path) {
-        if let Some(disk_v) = extract_version_from_json(&content) {
-            if !is_newer_version(&emb_v, &disk_v) {
-                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                    return Json(val).into_response();
+    if state.is_dev_workspace() {
+        let emb_v = extract_version_from_json(EMBEDDED_VERSION_JSON).unwrap_or_default();
+        let v_path = state.base_dir.join("version.json");
+        if let Ok(content) = fs::read_to_string(&v_path) {
+            if let Some(disk_v) = extract_version_from_json(&content) {
+                if !is_newer_version(&emb_v, &disk_v) {
+                    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                        return Json(val).into_response();
+                    }
                 }
             }
         }
@@ -152,30 +196,12 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
     }
 
     state.log_untis(&format!(
-        "Auto-Update: Neue Version erkannt ({} > {}). Lade Dateien herunter...",
+        "Auto-Update: Neue Version erkannt ({} > {}). Lade neue EXE herunter...",
         remote_ver, cur_ver
     ));
 
-    // 1. Update web assets on disk
-    let files = ["index.html", "style.css", "app.js", "canteen_seed.json", "version.json"];
-    let mut assets_ok = true;
-    for file in files {
-        let f_url = format!("{}/{}?t={}", remote_base, file, ts);
-        match state.http_client.get(&f_url).send().await {
-            Ok(f_resp) if f_resp.status().is_success() => {
-                if let Ok(bytes) = f_resp.bytes().await {
-                    if bytes.len() > 10 {
-                        let _ = fs::write(state.base_dir.join(file), &bytes);
-                    }
-                }
-            }
-            _ => {
-                assets_ok = false;
-            }
-        }
-    }
-
-    // 2. Try Windows executable self-update (Release asset first, raw main fallback)
+    // Clean Single-EXE Self-Update: downloads ONLY the new EXE into data_dir, swaps it atomically,
+    // removes all stray app files, and restarts cleanly so only the newest EXE remains in the folder!
     let mut exe_updated = false;
     #[cfg(target_os = "windows")]
     {
@@ -183,20 +209,26 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
             let exe_name = current_exe
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or("Barrierefreies_WebUntis.exe")
+                .unwrap_or("")
                 .to_string();
-            // Only self-replace when running the actual app binary (never cargo test binaries)
-            if exe_name.eq_ignore_ascii_case("Barrierefreies_WebUntis.exe") {
+            let is_app_binary = exe_name.eq_ignore_ascii_case("Barrierefreies_Untis.exe")
+                || exe_name.eq_ignore_ascii_case("Barrierefreies_WebUntis.exe");
+
+            if is_app_binary {
                 let candidate_urls = [
                     format!(
                         "https://github.com/{}/releases/download/v{}/Barrierefreies_WebUntis.exe",
                         GITHUB_REPO, remote_ver
                     ),
+                    format!(
+                        "https://github.com/{}/releases/download/v{}/Barrierefreies_Untis.exe",
+                        GITHUB_REPO, remote_ver
+                    ),
                     format!("{}/Barrierefreies_WebUntis.exe?t={}", remote_base, ts),
                 ];
 
-                let temp_exe = state.base_dir.join("Barrierefreies_WebUntis_Update.exe");
-                let old_exe = state.base_dir.join("Barrierefreies_WebUntis.exe.old");
+                let temp_exe = state.data_dir.join("Barrierefreies_Untis_Update.exe");
+                let old_exe = current_exe.with_extension("exe.old");
 
                 for dl_url in candidate_urls {
                     if let Ok(dl_resp) = state.http_client.get(&dl_url).send().await {
@@ -206,8 +238,11 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
                                     if fs::write(&temp_exe, &bytes).is_ok() {
                                         let _ = fs::remove_file(&old_exe);
                                         if fs::rename(&current_exe, &old_exe).is_ok() {
-                                            if fs::rename(&temp_exe, &current_exe).is_ok() {
+                                            let installed = fs::rename(&temp_exe, &current_exe).is_ok()
+                                                || (fs::copy(&temp_exe, &current_exe).is_ok() && fs::remove_file(&temp_exe).is_ok());
+                                            if installed {
                                                 exe_updated = true;
+                                                cleanup_standalone_folder(&state.base_dir, &current_exe);
                                                 state.log_untis(&format!(
                                                     "Auto-Update: Neue EXE v{} erfolgreich installiert von {}",
                                                     remote_ver, dl_url
@@ -224,7 +259,6 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
                                                 });
                                                 break;
                                             } else {
-                                                // Rollback rename if moving new exe failed
                                                 let _ = fs::rename(&old_exe, &current_exe);
                                             }
                                         }
@@ -238,8 +272,8 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
         }
     }
 
-    if !assets_ok && !exe_updated {
-        return Err("Update-Dateien konnten nicht vollständig heruntergeladen werden.".to_string());
+    if !exe_updated {
+        return Err("Neue Programm-EXE konnte noch nicht von GitHub geladen werden.".to_string());
     }
 
     Ok(UpdateOutcome {
@@ -329,7 +363,7 @@ pub async fn open_url_handler(
 pub async fn debug_log_handler(
     State(state): State<AppState>,
 ) -> Response {
-    let p1 = state.base_dir.join("webuntis_debug.log");
+    let p1 = state.data_dir.join("webuntis_debug.log");
     let content = fs::read_to_string(p1).unwrap_or_else(|_| "Kein Log vorhanden.".into());
     (
         StatusCode::OK,
@@ -354,5 +388,32 @@ mod tests {
 
         let html = vec![b'<'; 300_000];
         assert!(!is_valid_pe_executable(&html));
+    }
+
+    #[test]
+    fn test_cleanup_standalone_folder_keeps_exe_and_user_files() {
+        let tmp = std::env::temp_dir().join(format!("untis_cleanup_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let cur_exe = tmp.join("Barrierefreies_Untis.exe");
+        let user_doc = tmp.join("meine_hausarbeit.docx");
+        fs::write(&cur_exe, b"MZexe").unwrap();
+        fs::write(&user_doc, b"important").unwrap();
+        fs::write(tmp.join("index.html"), b"old").unwrap();
+        fs::write(tmp.join("app.js"), b"old").unwrap();
+        fs::write(tmp.join("Barrierefreies_Untis.exe.old"), b"old").unwrap();
+        fs::write(tmp.join("Barrierefreies_WebUntis.exe"), b"old").unwrap();
+
+        cleanup_standalone_folder(&tmp, &cur_exe);
+
+        assert!(cur_exe.is_file());
+        assert!(user_doc.is_file());
+        assert!(!tmp.join("index.html").exists());
+        assert!(!tmp.join("app.js").exists());
+        assert!(!tmp.join("Barrierefreies_Untis.exe.old").exists());
+        assert!(!tmp.join("Barrierefreies_WebUntis.exe").exists());
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

@@ -1,6 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{broadcast, RwLock};
@@ -35,6 +35,7 @@ pub struct CanteenCache {
 #[allow(dead_code)]
 pub struct AppState {
     pub base_dir: PathBuf,
+    pub data_dir: PathBuf,
     pub active_port: u16,
     pub http_client: reqwest::Client,
     pub cookie_jar: Arc<reqwest::cookie::Jar>,
@@ -82,13 +83,30 @@ pub fn is_newer_version(remote: &str, local: &str) -> bool {
     false
 }
 
+fn resolve_data_dir(base_dir: &PathBuf) -> PathBuf {
+    // In a dev workspace (contains Cargo.toml) or temp test dir, keep runtime data in base_dir.
+    if base_dir.join("Cargo.toml").is_file() || cfg!(test) {
+        return base_dir.clone();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            let dir = PathBuf::from(local_app_data).join("BarrierefreiesUntis");
+            let _ = fs::create_dir_all(&dir);
+            return dir;
+        }
+    }
+    base_dir.clone()
+}
+
 impl AppState {
     pub fn new(base_dir: PathBuf, active_port: u16, shutdown_tx: broadcast::Sender<()>) -> Self {
+        let data_dir = resolve_data_dir(&base_dir);
         let cookie_jar = Arc::new(reqwest::cookie::Jar::default());
         let http_client = reqwest::Client::builder()
             .cookie_provider(cookie_jar.clone())
             .timeout(std::time::Duration::from_secs(20))
-            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) BarrierefreiesWebUntis/Rust")
+            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) BarrierefreiesUntis/Rust")
             .build()
             .unwrap_or_default();
 
@@ -100,6 +118,7 @@ impl AppState {
 
         Self {
             base_dir,
+            data_dir,
             active_port,
             http_client,
             cookie_jar,
@@ -110,59 +129,46 @@ impl AppState {
         }
     }
 
+    pub fn is_dev_workspace(&self) -> bool {
+        self.base_dir.join("Cargo.toml").is_file()
+    }
+
     pub fn log_untis(&self, msg: &str) {
         let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
         let line = format!("[{}] {}\r\n", now, msg);
 
-        let mut paths = vec![self.base_dir.join("webuntis_debug.log")];
-        if let Some(user_dirs) = dirs_sys_fallback() {
-            paths.push(user_dirs.join("webuntis_debug.log"));
+        let p = self.data_dir.join("webuntis_debug.log");
+        if let Some(parent) = p.parent() {
+            if !parent.exists() {
+                let _ = fs::create_dir_all(parent);
+            }
         }
-
-        for p in paths {
-            if let Some(parent) = p.parent() {
-                if !parent.exists() {
-                    let _ = fs::create_dir_all(parent);
-                }
+        if let Ok(meta) = fs::metadata(&p) {
+            if meta.len() > 10 * 1024 * 1024 {
+                let _ = fs::remove_file(&p);
             }
-            if let Ok(meta) = fs::metadata(&p) {
-                if meta.len() > 10 * 1024 * 1024 {
-                    let _ = fs::remove_file(&p);
-                }
-            }
-            if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&p) {
-                let _ = file.write_all(line.as_bytes());
-            }
+        }
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&p) {
+            let _ = file.write_all(line.as_bytes());
         }
     }
 
     pub fn get_local_version(&self) -> String {
         let embedded_ver = extract_version_from_json(EMBEDDED_VERSION_JSON)
-            .unwrap_or_else(|| "1.9.39".to_string());
+            .unwrap_or_else(|| "1.9.55".to_string());
 
-        let v_path = self.base_dir.join("version.json");
-        if let Ok(content) = fs::read_to_string(&v_path) {
-            if let Some(disk_ver) = extract_version_from_json(&content) {
-                if is_newer_version(&disk_ver, &embedded_ver) {
-                    return disk_ver;
+        if self.is_dev_workspace() {
+            let v_path = self.base_dir.join("version.json");
+            if let Ok(content) = fs::read_to_string(&v_path) {
+                if let Some(disk_ver) = extract_version_from_json(&content) {
+                    if is_newer_version(&disk_ver, &embedded_ver) {
+                        return disk_ver;
+                    }
                 }
             }
         }
         embedded_ver
     }
-}
-
-pub fn dirs_sys_fallback() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(userprofile) = std::env::var("USERPROFILE") {
-            let docs = Path::new(&userprofile).join("Documents");
-            if docs.exists() {
-                return Some(docs);
-            }
-        }
-    }
-    None
 }
 
 #[cfg(test)]

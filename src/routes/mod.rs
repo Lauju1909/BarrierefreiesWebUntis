@@ -68,8 +68,9 @@ mod tests {
     use tokio::sync::broadcast;
     use tower::ServiceExt;
 
-    fn make_test_state() -> (AppState, std::path::PathBuf) {
-        let tmp = std::env::temp_dir().join(format!("untis_test_{}", std::process::id()));
+    fn make_test_state(tag: &str) -> (AppState, std::path::PathBuf) {
+        let tmp = std::env::temp_dir().join(format!("untis_test_{}_{}", std::process::id(), tag));
+        let _ = std::fs::remove_dir_all(&tmp);
         let _ = std::fs::create_dir_all(&tmp);
         let (tx, _) = broadcast::channel(1);
         (AppState::new(tmp.clone(), 48250, tx), tmp)
@@ -77,7 +78,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_ping_and_version_endpoints() {
-        let (state, tmp) = make_test_state();
+        let (state, tmp) = make_test_state("ping_ver");
         let app = create_router(state);
 
         let resp = app
@@ -104,7 +105,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_otp_and_iserv_status() {
-        let (state, tmp) = make_test_state();
+        let (state, tmp) = make_test_state("otp_iserv");
         let app = create_router(state);
 
         let resp = app
@@ -141,7 +142,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_homework_and_static_files() {
-        let (state, tmp) = make_test_state();
+        let (state, tmp) = make_test_state("hw_static");
         let app = create_router(state);
 
         // Invalid JSON rejected

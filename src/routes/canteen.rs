@@ -60,8 +60,8 @@ pub async fn get_or_update_canteen(state: &AppState, force: bool) -> String {
         }
     }
 
-    // Load baseline from disk or embedded seed
-    let disk_path = state.base_dir.join("canteen_seed.json");
+    // Load baseline from data_dir cache or embedded seed (never write loose files into user's EXE folder)
+    let disk_path = state.data_dir.join("canteen_seed.json");
     let mut base_json: Value = fs::read_to_string(&disk_path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())

@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 use crate::browser::launch_best_browser;
 use crate::routes::canteen::spawn_canteen_auto_updater;
 use crate::routes::create_router;
-use crate::routes::system::spawn_auto_updater;
+use crate::routes::system::{cleanup_standalone_folder, spawn_auto_updater};
 use crate::state::AppState;
 
 const DEFAULT_PORT: u16 = 48250;
@@ -28,8 +28,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("."));
     let base_dir = exe_path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
 
-    // Clean up temporary update artifacts from previous updates
+    // Clean up old update backups & stray app files so standalone folders only contain the latest EXE
     for old_name in [
+        "Barrierefreies_Untis.exe.old",
+        "Barrierefreies_Untis_Update.exe",
         "Barrierefreies_WebUntis.exe.old",
         "Barrierefreies_WebUntis_Update.exe",
         "Feedback_Zentrale.exe.old",
@@ -40,6 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _ = fs::remove_file(p);
         }
     }
+    cleanup_standalone_folder(&base_dir, &exe_path);
 
     // 1. Check if an instance is already running on port 48250
     if is_port_in_use(DEFAULT_PORT).await {
