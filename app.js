@@ -1360,7 +1360,8 @@ function loadAppData() {
         iservEmails: (parsed.iservEmails && Array.isArray(parsed.iservEmails)) ? parsed.iservEmails : [],
         iservEvents: (parsed.iservEvents && Array.isArray(parsed.iservEvents)) ? parsed.iservEvents : [],
         iservTasks: (parsed.iservTasks && Array.isArray(parsed.iservTasks)) ? parsed.iservTasks : [],
-        completedHomeworkIds: (parsed.completedHomeworkIds && Array.isArray(parsed.completedHomeworkIds)) ? parsed.completedHomeworkIds : []
+        completedHomeworkIds: (parsed.completedHomeworkIds && Array.isArray(parsed.completedHomeworkIds)) ? parsed.completedHomeworkIds : [],
+        completedHomeworkStates: (parsed.completedHomeworkStates && typeof parsed.completedHomeworkStates === 'object') ? parsed.completedHomeworkStates : {}
       };
 
       // Erledigte Hausaufgaben aus persistentem Speicher anwenden
@@ -7471,222 +7472,305 @@ function getCloudKeys() {
   return { school, sy, kl, user, classKey, userKey };
 }
 
-function syncCloudHomework(showNotification = false) {
+async function getAccountSyncTopic(keys) {
+  const seed = `untis-hw-v2|${keys.school}|${keys.user}`;
+  try {
+    if (window.crypto && window.crypto.subtle) {
+      const enc = new TextEncoder().encode(seed);
+      const buf = await window.crypto.subtle.digest('SHA-256', enc);
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return 'bu_hwsync_' + hex.slice(0, 28);
+    }
+  } catch (_) {}
+  // Deterministischer Fallback falls WebCrypto nicht verfügbar
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < seed.length; i++) {
+    const c = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  return 'bu_hwsync_' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}
+
+function mergeCompletedStates(baseMap, incomingMap) {
+  const out = Object.assign({}, baseMap || {});
+  if (!incomingMap || typeof incomingMap !== 'object') return out;
+  Object.keys(incomingMap).forEach(id => {
+    const inc = incomingMap[id];
+    if (!inc || typeof inc !== 'object') return;
+    const incTs = Number(inc.updatedAt) || 0;
+    const cur = out[id];
+    const curTs = (cur && Number(cur.updatedAt)) || 0;
+    if (!cur || incTs >= curTs) {
+      out[id] = { done: !!inc.done, updatedAt: incTs };
+    }
+  });
+  return out;
+}
+
+async function publishHomeworkStateToRelay(keys, statesDelta) {
+  if (!keys || !keys.user || keys.user === 'schueler') return;
+  try {
+    const topic = await getAccountSyncTopic(keys);
+    const url = `https://ntfy.sh/${topic}`;
+    const bodyStr = JSON.stringify({
+      v: 2,
+      userKey: keys.userKey,
+      states: statesDelta,
+      ts: Date.now()
+    });
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
+      await window.Capacitor.Plugins.CapacitorHttp.request({
+        url,
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        data: bodyStr
+      });
+    } else {
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: bodyStr
+      });
+    }
+  } catch (e) {
+    console.warn('Homework relay publish note:', e);
+  }
+}
+
+async function fetchHomeworkStatesFromRelay(keys) {
+  const merged = {};
+  if (!keys || !keys.user || keys.user === 'schueler') return merged;
+  try {
+    const topic = await getAccountSyncTopic(keys);
+    const url = `https://ntfy.sh/${topic}/json?poll=1&since=all`;
+    let text = '';
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
+      const capRes = await window.Capacitor.Plugins.CapacitorHttp.get({ url });
+      if (capRes.status >= 200 && capRes.status < 300 && capRes.data) {
+        text = typeof capRes.data === 'string' ? capRes.data : JSON.stringify(capRes.data);
+      }
+    } else {
+      const resp = await fetch(url, { cache: 'no-store' });
+      if (resp.ok) text = await resp.text();
+    }
+    if (!text) return merged;
+    text.split(/\r?\n/).forEach(line => {
+      const t = line.trim();
+      if (!t || !t.startsWith('{')) return;
+      try {
+        const env = JSON.parse(t);
+        if (env && env.event === 'message' && typeof env.message === 'string') {
+          const payload = JSON.parse(env.message);
+          if (payload && payload.userKey === keys.userKey && payload.states) {
+            const next = mergeCompletedStates(merged, payload.states);
+            Object.assign(merged, next);
+          }
+        }
+      } catch (_) {}
+    });
+  } catch (e) {
+    console.warn('Homework relay fetch note:', e);
+  }
+  return merged;
+}
+
+async function syncCloudHomework(showNotification = false) {
   if (isCloudSyncing) return;
   isCloudSyncing = true;
 
-  const keys = getCloudKeys();
+  try {
+    const keys = getCloudKeys();
+    if (!Array.isArray(appData.completedHomeworkIds)) appData.completedHomeworkIds = [];
+    if (!appData.completedHomeworkStates || typeof appData.completedHomeworkStates !== 'object') {
+      appData.completedHomeworkStates = {};
+    }
+    if (!Array.isArray(appData.customHomework)) appData.customHomework = [];
+    if (!Array.isArray(appData.homework)) appData.homework = [];
 
-  // 1. Zuerst aus Cloud abrufen (ohne Cache)
-  fetch(`https://api.github.com/gists/${CLOUD_GIST_ID}?t=${Date.now()}`, {
-    headers: { 'Accept': 'application/vnd.github.v3+json' },
-    cache: 'no-store'
-  })
-    .then(r => r.json())
-    .then(data => {
-      let cloudContent = { classes: {}, users: {} };
-      if (data && data.files && data.files['cloud_sync.json'] && data.files['cloud_sync.json'].content) {
-        try {
-          cloudContent = JSON.parse(data.files['cloud_sync.json'].content);
-        } catch (e) {}
+    // Bestehende lokale Erledigt-IDs in die Zeitstempel-Map migrieren (falls noch kein Timestamp vorhanden)
+    appData.completedHomeworkIds.forEach(id => {
+      const sId = String(id);
+      if (!appData.completedHomeworkStates[sId]) {
+        appData.completedHomeworkStates[sId] = { done: true, updatedAt: 1 };
       }
-
-      if (!cloudContent.classes) cloudContent.classes = {};
-      if (!cloudContent.users) cloudContent.users = {};
-
-      // A. Prüfen ob Klassenbereich bereits existiert - WENN NICHT: NEU ANLEGEN!
-      if (!cloudContent.classes[keys.classKey]) {
-        cloudContent.classes[keys.classKey] = {
-          school: keys.school,
-          schoolYear: keys.sy,
-          class: keys.kl,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          homework: []
-        };
-      }
-
-      // B. Prüfen ob Benutzerbereich existiert - WENN NICHT: NEU ANLEGEN!
-      if (!cloudContent.users[keys.userKey]) {
-        cloudContent.users[keys.userKey] = {
-          school: keys.school,
-          user: keys.user,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          homework: [],
-          completedHomeworkIds: []
-        };
-      }
-
-      // C. Lokale Daten mit Cloud-Daten zusammenführen
-      const classHw = (cloudContent.classes[keys.classKey] && cloudContent.classes[keys.classKey].homework) || [];
-      const userHw = (cloudContent.users[keys.userKey] && cloudContent.users[keys.userKey].homework) || [];
-
-      // Alle erledigten IDs aus der Cloud sammeln
-      const cloudCompletedSet = new Set();
-      if (cloudContent.users[keys.userKey] && Array.isArray(cloudContent.users[keys.userKey].completedHomeworkIds)) {
-        cloudContent.users[keys.userKey].completedHomeworkIds.forEach(id => cloudCompletedSet.add(String(id)));
-      }
-      // Fallback: alle Benutzer nach erledigten IDs durchsuchen (z.B. schneilau / schueler)
-      if (cloudContent.users) {
-        Object.keys(cloudContent.users).forEach(uK => {
-          const uObj = cloudContent.users[uK];
-          if (uObj && Array.isArray(uObj.completedHomeworkIds)) {
-            if (uK.toLowerCase().includes(keys.user) || keys.user === 'schueler' || keys.user === 'allgemein' || cloudCompletedSet.size === 0) {
-              uObj.completedHomeworkIds.forEach(id => cloudCompletedSet.add(String(id)));
-            }
-          }
-        });
-      }
-
-      if (!Array.isArray(appData.completedHomeworkIds)) appData.completedHomeworkIds = [];
-      if (!Array.isArray(appData.customHomework)) appData.customHomework = [];
-      if (!Array.isArray(appData.homework)) appData.homework = [];
-
-      // Lokale erledigte Aufgaben in die Cloud-Menge aufnehmen
-      appData.homework.forEach(h => {
-        if (h.completed) cloudCompletedSet.add(String(h.id));
-      });
-      appData.completedHomeworkIds.forEach(id => cloudCompletedSet.add(String(id)));
-
-      // In appData.completedHomeworkIds persistent sichern
-      appData.completedHomeworkIds = Array.from(cloudCompletedSet);
-      if (cloudContent.users[keys.userKey]) {
-        cloudContent.users[keys.userKey].completedHomeworkIds = appData.completedHomeworkIds;
-      }
-
-      // WICHTIG: Alle Hausaufgaben in appData.homework & customHomework als erledigt markieren!
-      let newlyMarked = 0;
-      appData.homework.forEach(h => {
-        if (cloudCompletedSet.has(String(h.id))) {
-          if (!h.completed) newlyMarked++;
-          h.completed = true;
-        }
-      });
-
-      // Klassen-Hausaufgaben synchronisieren
-      classHw.forEach(ch => {
-        const isDone = cloudCompletedSet.has(String(ch.id)) || !!ch.completed;
-        const existingCustom = appData.customHomework.find(c => String(c.id) === String(ch.id));
-        if (existingCustom) {
-          existingCustom.completed = isDone;
-        } else {
-          appData.customHomework.push({ ...ch, completed: isDone, isCustom: true, scope: 'class' });
-        }
-
-        const existingHw = appData.homework.find(h => String(h.id) === String(ch.id));
-        if (existingHw) {
-          existingHw.completed = isDone;
-        } else {
-          appData.homework.push({ ...ch, completed: isDone, isCustom: true, scope: 'class' });
-        }
-      });
-
-      // Persönliche Hausaufgaben synchronisieren
-      userHw.forEach(uh => {
-        const isDone = cloudCompletedSet.has(String(uh.id)) || !!uh.completed;
-        const existingCustom = appData.customHomework.find(c => String(c.id) === String(uh.id));
-        if (existingCustom) {
-          existingCustom.completed = isDone;
-        } else {
-          appData.customHomework.push({ ...uh, completed: isDone, isCustom: true, scope: 'private' });
-        }
-
-        const existingHw = appData.homework.find(h => String(h.id) === String(uh.id));
-        if (existingHw) {
-          existingHw.completed = isDone;
-        } else {
-          appData.homework.push({ ...uh, completed: isDone, isCustom: true, scope: 'private' });
-        }
-      });
-
-      // Eigene noch nicht in der Cloud vorhandene Aufgaben hochladen
-      let cloudDirty = false;
-      appData.customHomework.forEach(localHw => {
-        if (localHw.scope === 'class') {
-          if (!cloudContent.classes[keys.classKey].homework.some(c => c.id === localHw.id)) {
-            cloudContent.classes[keys.classKey].homework.push(localHw);
-            cloudDirty = true;
-          }
-        } else {
-          if (!cloudContent.users[keys.userKey].homework.some(u => u.id === localHw.id)) {
-            cloudContent.users[keys.userKey].homework.push(localHw);
-            cloudDirty = true;
-          }
-        }
-      });
-
-      saveAppData();
-      renderHomework();
-      renderUrgentNotificationBanner();
-      updateTodayBadge();
-      lastCloudSyncTime = new Date();
-
-      // Wenn Änderungen vorhanden sind, im Backend sichern (Desktop)
-      pushCloudHomeworkUpdate(cloudContent);
-
-      if (showNotification) {
-        const detail = cloudCompletedSet.size > 0 ? ` (${cloudCompletedSet.size} Aufgaben abgehakt)` : '';
-        speak(`Hausaufgaben erfolgreich mit der Internet-Cloud synchronisiert.${detail}`, true);
-        announceSR(`Hausaufgaben mit Internet synchronisiert.${detail}`, 'polite');
-      }
-    })
-    .catch(err => {
-      console.warn('Cloud sync offline or error:', err);
-      if (showNotification) {
-        speak('Internet-Synchronisation nicht verfügbar. Bitte prüfe die Internetverbindung.', true);
-      }
-    })
-    .finally(() => {
-      isCloudSyncing = false;
     });
+    appData.homework.forEach(h => {
+      const sId = String(h.id);
+      if (h.completed && !appData.completedHomeworkStates[sId]) {
+        appData.completedHomeworkStates[sId] = { done: true, updatedAt: 1 };
+      }
+    });
+
+    // 1. Parallel aus GitHub Gist (dauerhaft) UND privatem Konto-Relay (sofort PC <-> Android) abrufen
+    const gistFetch = (async () => {
+      const url = `https://api.github.com/gists/${CLOUD_GIST_ID}?t=${Date.now()}`;
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
+          const res = await window.Capacitor.Plugins.CapacitorHttp.get({
+            url,
+            headers: { 'Accept': 'application/vnd.github.v3+json' }
+          });
+          if (res.status >= 200 && res.status < 300 && res.data) {
+            return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+          }
+        }
+        const r = await fetch(url, {
+          headers: { 'Accept': 'application/vnd.github.v3+json' },
+          cache: 'no-store'
+        });
+        if (r.ok) return await r.json();
+      } catch (_) {}
+      return null;
+    })();
+
+    const [data, relayStates] = await Promise.all([
+      gistFetch,
+      fetchHomeworkStatesFromRelay(keys)
+    ]);
+
+    let cloudContent = { classes: {}, users: {} };
+    if (data && data.files && data.files['cloud_sync.json'] && data.files['cloud_sync.json'].content) {
+      try {
+        cloudContent = JSON.parse(data.files['cloud_sync.json'].content);
+      } catch (e) {}
+    }
+
+    if (!cloudContent.classes) cloudContent.classes = {};
+    if (!cloudContent.users) cloudContent.users = {};
+
+    if (!cloudContent.classes[keys.classKey]) {
+      cloudContent.classes[keys.classKey] = {
+        school: keys.school,
+        schoolYear: keys.sy,
+        class: keys.kl,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        homework: []
+      };
+    }
+
+    if (!cloudContent.users[keys.userKey]) {
+      cloudContent.users[keys.userKey] = {
+        school: keys.school,
+        user: keys.user,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        homework: [],
+        completedHomeworkIds: [],
+        completedHomeworkStates: {}
+      };
+    }
+
+    // 2. Strikte Kontentrennung: NUR den eigenen Benutzerbereich keys.userKey aus dem Gist laden
+    const cloudUser = cloudContent.users[keys.userKey];
+    const gistStates = {};
+    if (cloudUser && Array.isArray(cloudUser.completedHomeworkIds)) {
+      cloudUser.completedHomeworkIds.forEach(id => {
+        gistStates[String(id)] = { done: true, updatedAt: 1 };
+      });
+    }
+    if (cloudUser && cloudUser.completedHomeworkStates && typeof cloudUser.completedHomeworkStates === 'object') {
+      Object.assign(gistStates, mergeCompletedStates(gistStates, cloudUser.completedHomeworkStates));
+    }
+
+    // 3. Last-Write-Wins Merge: Lokal + GitHub Gist + Live-Relay (PC <-> Android)
+    let mergedStates = mergeCompletedStates(gistStates, appData.completedHomeworkStates);
+    mergedStates = mergeCompletedStates(mergedStates, relayStates);
+    appData.completedHomeworkStates = mergedStates;
+
+    const completedSet = new Set(
+      Object.keys(mergedStates).filter(id => mergedStates[id] && mergedStates[id].done)
+    );
+    appData.completedHomeworkIds = Array.from(completedSet);
+
+    // In cloudContent nur für das eigene Konto aktualisieren (alle anderen Konten bleiben unberührt!)
+    cloudUser.completedHomeworkIds = appData.completedHomeworkIds;
+    cloudUser.completedHomeworkStates = mergedStates;
+    cloudUser.updatedAt = new Date().toISOString();
+
+    // 4. Erledigt-Status auf alle geladenen Hausaufgaben exakt anwenden (inkl. Rückgängigmachen!)
+    appData.homework.forEach(h => {
+      const sId = String(h.id);
+      if (mergedStates[sId]) {
+        h.completed = !!mergedStates[sId].done;
+      }
+    });
+
+    const classHw = (cloudContent.classes[keys.classKey] && cloudContent.classes[keys.classKey].homework) || [];
+    const userHw = (cloudUser && cloudUser.homework) || [];
+
+    classHw.forEach(ch => {
+      const sId = String(ch.id);
+      const isDone = mergedStates[sId] ? !!mergedStates[sId].done : !!ch.completed;
+      const existingCustom = appData.customHomework.find(c => String(c.id) === sId);
+      if (existingCustom) existingCustom.completed = isDone;
+      else appData.customHomework.push({ ...ch, completed: isDone, isCustom: true, scope: 'class' });
+
+      const existingHw = appData.homework.find(h => String(h.id) === sId);
+      if (existingHw) existingHw.completed = isDone;
+      else appData.homework.push({ ...ch, completed: isDone, isCustom: true, scope: 'class' });
+    });
+
+    userHw.forEach(uh => {
+      const sId = String(uh.id);
+      const isDone = mergedStates[sId] ? !!mergedStates[sId].done : !!uh.completed;
+      const existingCustom = appData.customHomework.find(c => String(c.id) === sId);
+      if (existingCustom) existingCustom.completed = isDone;
+      else appData.customHomework.push({ ...uh, completed: isDone, isCustom: true, scope: 'private' });
+
+      const existingHw = appData.homework.find(h => String(h.id) === sId);
+      if (existingHw) existingHw.completed = isDone;
+      else appData.homework.push({ ...uh, completed: isDone, isCustom: true, scope: 'private' });
+    });
+
+    appData.customHomework.forEach(localHw => {
+      if (localHw.scope === 'class') {
+        if (!cloudContent.classes[keys.classKey].homework.some(c => c.id === localHw.id)) {
+          cloudContent.classes[keys.classKey].homework.push(localHw);
+        }
+      } else {
+        if (!cloudUser.homework.some(u => u.id === localHw.id)) {
+          cloudUser.homework.push(localHw);
+        }
+      }
+    });
+
+    saveAppData();
+    renderHomework();
+    renderUrgentNotificationBanner();
+    updateTodayBadge();
+    lastCloudSyncTime = new Date();
+
+    // Auf Desktop die gemergten Daten dauerhaft im GitHub Gist sichern
+    pushCloudHomeworkUpdate(cloudContent);
+
+    if (showNotification) {
+      const detail = completedSet.size > 0 ? ` (${completedSet.size} Aufgaben abgehakt)` : '';
+      speak(`Hausaufgaben erfolgreich mit der Internet-Cloud synchronisiert.${detail}`, true);
+      announceSR(`Hausaufgaben mit Internet synchronisiert.${detail}`, 'polite');
+    }
+  } catch (err) {
+    console.warn('Cloud sync offline or error:', err);
+    if (showNotification) {
+      speak('Internet-Synchronisation nicht verfügbar. Bitte prüfe die Internetverbindung.', true);
+    }
+  } finally {
+    isCloudSyncing = false;
+  }
 }
 
 function pushCloudHomeworkUpdate(cloudContent) {
   if (typeof isNativeApp === 'function' && isNativeApp()) return;
-  const payload = cloudContent || buildFullCloudPayload();
+  if (!cloudContent) return;
 
-  // Desktop C# Backend aufrufen (sichert autorisiert im Cloud-Gist)
+  // Desktop Rust Backend aufrufen (sichert autorisiert im Cloud-Gist)
   fetch('/api/cloud_sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(cloudContent)
   }).catch(() => {});
-}
-
-function buildFullCloudPayload() {
-  const keys = getCloudKeys();
-  const classHw = (appData.customHomework || []).filter(h => h.scope === 'class');
-  const userHw = (appData.customHomework || []).filter(h => h.scope === 'private');
-  const completedIds = Array.from(new Set([
-    ...((appData.completedHomeworkIds || []).map(String)),
-    ...((appData.homework || []).filter(h => h.completed).map(h => String(h.id)))
-  ]));
-
-  const payload = {
-    version: '1.0',
-    updatedAt: new Date().toISOString(),
-    classes: {},
-    users: {}
-  };
-
-  payload.classes[keys.classKey] = {
-    school: keys.school,
-    schoolYear: keys.sy,
-    class: keys.kl,
-    updatedAt: new Date().toISOString(),
-    homework: classHw
-  };
-
-  payload.users[keys.userKey] = {
-    school: keys.school,
-    user: keys.user,
-    updatedAt: new Date().toISOString(),
-    homework: userHw,
-    completedHomeworkIds: completedIds
-  };
-
-  return payload;
 }
 
 function toggleHomeworkCompleted(hwId) {
@@ -7695,7 +7779,14 @@ function toggleHomeworkCompleted(hwId) {
   hw.completed = !hw.completed;
 
   if (!Array.isArray(appData.completedHomeworkIds)) appData.completedHomeworkIds = [];
+  if (!appData.completedHomeworkStates || typeof appData.completedHomeworkStates !== 'object') {
+    appData.completedHomeworkStates = {};
+  }
+
   const sId = String(hwId);
+  const nowTs = Date.now();
+  appData.completedHomeworkStates[sId] = { done: hw.completed, updatedAt: nowTs };
+
   if (hw.completed) {
     if (!appData.completedHomeworkIds.includes(sId)) {
       appData.completedHomeworkIds.push(sId);
@@ -7704,19 +7795,25 @@ function toggleHomeworkCompleted(hwId) {
     appData.completedHomeworkIds = appData.completedHomeworkIds.filter(id => String(id) !== sId);
   }
 
-  // In appData.customHomework ebenfalls aktualisieren
   if (Array.isArray(appData.customHomework)) {
     const ch = appData.customHomework.find(c => String(c.id) === sId);
     if (ch) ch.completed = hw.completed;
   }
 
   saveAppData();
-  pushCloudHomeworkUpdate();
-  setTimeout(() => syncCloudHomework(false), 2000);
   renderHomework();
   renderUrgentNotificationBanner();
+  updateTodayBadge();
   playEarcon('done');
   speak(hw.completed ? 'Als erledigt markiert.' : 'Als nicht erledigt markiert.', false);
+
+  // Sofort an alle eigenen Geräte (PC & Android) übertragen + dauerhaft sichern
+  const keys = getCloudKeys();
+  const delta = {};
+  delta[sId] = { done: hw.completed, updatedAt: nowTs };
+  publishHomeworkStateToRelay(keys, delta).finally(() => {
+    setTimeout(() => syncCloudHomework(false), 600);
+  });
 }
 
 function readHomeworkSummary() {
@@ -8529,7 +8626,15 @@ function triggerDesktopNotification() {
 function initApp() {
   loadAppData();
   syncCloudHomework();
-  setInterval(() => syncCloudHomework(false), 2.5 * 60 * 1000);
+  setInterval(() => syncCloudHomework(false), 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncCloudHomework(false);
+    }
+  });
+  window.addEventListener('focus', () => {
+    syncCloudHomework(false);
+  });
   updateTodayBadge();
 
   // 1. Tastatur- und Screenreader-Steuerung bereitstellen
