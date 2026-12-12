@@ -9833,6 +9833,17 @@ function calculateWeightedGradeAverage(gradesArr) {
   };
 }
 
+function formatGradeTendency(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const base = Math.min(6, Math.max(1, Math.round(num)));
+  const diff = num - base;
+  if (base === 6) return '6';
+  if (diff <= -0.15) return `${base}+`;
+  if (diff >= 0.15) return `${base}-`;
+  return String(base);
+}
+
 function setGradeSchoolYear(sy, fromSelect = false) {
   appData.selectedGradeSchoolYear = sy;
   saveAppData();
@@ -9908,9 +9919,10 @@ function renderGradesView(fromSelect = false) {
     const syStats = calculateWeightedGradeAverage(syGroups[sy]);
     const vCnt = syStats.validCount;
     const gpa = syStats.avg !== null ? syStats.avg.toFixed(2).replace('.', ',') : null;
+    const gpaSym = syStats.avg !== null ? formatGradeTendency(syStats.avg) : '';
     let label = (sy === '2026/2027') ? `Schuljahr ${sy} (Aktuell)` : `Schuljahr ${sy}`;
     let desc = `${vCnt} ${vCnt === 1 ? 'Note erfasst' : 'Noten erfasst'}`;
-    if (gpa) desc += `, Schnitt Ø ${gpa}`;
+    if (gpa) desc += `, Schnitt Ø ${gpa}${gpaSym ? ' (' + gpaSym + ')' : ''}`;
     else if (vCnt === 0) desc += ', noch kein Schnitt';
     return { id: sy, label, desc };
   });
@@ -9952,9 +9964,13 @@ function renderGradesView(fromSelect = false) {
   const oralCount = validGrades.filter(g => !isWrittenExam(g)).length;
 
   // Info-Badge neben dem Dropdown aktualisieren
+  const overallSym = activeStats.avg !== null ? formatGradeTendency(activeStats.avg) : '';
+  const overallDisplay = overallGpa !== '--' ? `Ø ${overallGpa.replace('.', ',')}${overallSym ? ' (' + overallSym + ')' : ''}` : '--';
+
+  // Info-Badge neben dem Dropdown aktualisieren
   const infoBadge = document.getElementById('grade-schoolyear-info-badge');
   if (infoBadge) {
-    const gpaDisplay = overallGpa !== '--' ? `Ø ${overallGpa.replace('.', ',')}` : 'Kein Schnitt';
+    const gpaDisplay = overallGpa !== '--' ? overallDisplay : 'Kein Schnitt';
     infoBadge.textContent = `${validGrades.length} Noten • Schnitt ${gpaDisplay}`;
   }
 
@@ -9966,7 +9982,7 @@ function renderGradesView(fromSelect = false) {
   const gradedExamsEl = document.getElementById('stat-grade-graded-exams');
   const subjectsCountEl = document.getElementById('stat-grade-subjects-count');
 
-  if (gpaEl) gpaEl.textContent = overallGpa !== '--' ? `Ø ${overallGpa.replace('.', ',')}` : '--';
+  if (gpaEl) gpaEl.textContent = overallDisplay;
   if (totalGradesEl) totalGradesEl.textContent = String(validGrades.length);
   if (writtenEl) writtenEl.textContent = String(writtenCount);
   if (oralEl) oralEl.textContent = String(oralCount);
@@ -10049,6 +10065,7 @@ function renderGradesView(fromSelect = false) {
     const subjStats = calculateWeightedGradeAverage(subjGrades);
     const subjValid = subjStats.validGrades;
     const subjAvg = subjStats.avg !== null ? subjStats.avg.toFixed(2) : null;
+    const subjSym = subjStats.avg !== null ? formatGradeTendency(subjStats.avg) : '';
 
     const written = subjValid.filter(isWrittenExam);
     const oral = subjValid.filter(g => !isWrittenExam(g));
@@ -10104,8 +10121,8 @@ function renderGradesView(fromSelect = false) {
                 <span class="emoji-icon" aria-hidden="true">🏆 </span>${escHtml(officialMarkDisplay)}
               </span>
             ` : (subjAvg ? `
-              <span class="grade-average-badge" title="Notendurchschnitt ${subjAvg.replace('.', ',')} aus ${subjValid.length} bewerteten Noten">
-                Ø ${subjAvg.replace('.', ',')}
+              <span class="grade-average-badge" title="Notendurchschnitt ${subjAvg.replace('.', ',')}${subjSym ? ' (' + subjSym + ')' : ''} aus ${subjValid.length} bewerteten Noten">
+                Ø ${subjAvg.replace('.', ',')}${subjSym ? ' (' + subjSym + ')' : ''}
               </span>
             ` : `
               <span class="field-hint" style="font-weight: bold; color: var(--accent-primary);">
@@ -10123,7 +10140,7 @@ function renderGradesView(fromSelect = false) {
             </div>
           ` : (subjValid.length > 0 ? `
             <div style="color: var(--text-secondary);">
-              <span class="emoji-icon" aria-hidden="true">📊 </span><strong>Leistungsstand:</strong> ${subjValid.length} bewertete Noten (Ø ${subjAvg ? subjAvg.replace('.', ',') : '--'}) • ${written.length} Klassenarbeiten, ${oral.length} sonstige Leistungen.
+              <span class="emoji-icon" aria-hidden="true">📊 </span><strong>Leistungsstand:</strong> ${subjValid.length} bewertete Noten (Ø ${subjAvg ? subjAvg.replace('.', ',') + (subjSym ? ' / ' + subjSym : '') : '--'}) • ${written.length} Klassenarbeiten, ${oral.length} sonstige Leistungen.
             </div>
           ` : `
             <div style="color: var(--text-secondary);">
@@ -10142,11 +10159,13 @@ function renderGradesView(fromSelect = false) {
               ${written.map((gItem, idx) => {
                 const gr = gItem.grade || {};
                 const mk = gr.mark || {};
-                const markVal = mk.markDisplayValue > 0 ? mk.markDisplayValue : null;
+                const markVal = getNumericGradeValue(gItem);
+                const markSym = markVal !== null ? formatGradeTendency(markVal) : '';
                 const markName = mk.name && mk.name !== 'leer' ? mk.name : 'Noch nicht bewertet';
                 const badgeClass = getGradeBadgeClass(markVal);
                 const dateStr = formatGradeDate(gr.date);
                 const title = (gr.exam && gr.exam.name) || (gr.examType && gr.examType.name) || `Klassenarbeit ${idx + 1}`;
+                const badgeText = markVal !== null ? `${markVal.toFixed(1).replace('.', ',')} (${markSym})` : 'Offen';
 
                 return `
                   <div class="grade-exam-row">
@@ -10163,8 +10182,8 @@ function renderGradesView(fromSelect = false) {
                       ` : ''}
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                      <span class="grade-badge-value ${badgeClass}" title="Note: ${escHtml(markName)} (${markVal ? markVal.toFixed(1) : '-'})">
-                        ${markVal ? markVal.toFixed(1) : 'Offen'}
+                      <span class="grade-badge-value ${badgeClass}" title="Note: ${escHtml(badgeText)} – ${escHtml(markName)}">
+                        ${escHtml(badgeText)}
                       </span>
                       <span class="grade-mark-text">${escHtml(markName)}.</span>
                     </div>
@@ -10185,11 +10204,13 @@ function renderGradesView(fromSelect = false) {
               ${oral.map((gItem, idx) => {
                 const gr = gItem.grade || {};
                 const mk = gr.mark || {};
-                const markVal = mk.markDisplayValue > 0 ? mk.markDisplayValue : null;
+                const markVal = getNumericGradeValue(gItem);
+                const markSym = markVal !== null ? formatGradeTendency(markVal) : '';
                 const markName = mk.name && mk.name !== 'leer' ? mk.name : 'Noch nicht bewertet';
                 const badgeClass = getGradeBadgeClass(markVal);
                 const dateStr = formatGradeDate(gr.date);
                 const typeName = (gr.examType && gr.examType.name) || 'Sonstige Leistung';
+                const badgeText = markVal !== null ? `${markVal.toFixed(1).replace('.', ',')} (${markSym})` : 'Offen';
 
                 return `
                   <div class="grade-exam-row">
@@ -10205,8 +10226,8 @@ function renderGradesView(fromSelect = false) {
                       ` : ''}
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                      <span class="grade-badge-value ${badgeClass}" title="Note: ${escHtml(markName)} (${markVal ? markVal.toFixed(1) : '-'})">
-                        ${markVal ? markVal.toFixed(1) : 'Offen'}
+                      <span class="grade-badge-value ${badgeClass}" title="Note: ${escHtml(badgeText)} – ${escHtml(markName)}">
+                        ${escHtml(badgeText)}
                       </span>
                       <span class="grade-mark-text">${escHtml(markName)}.</span>
                     </div>
