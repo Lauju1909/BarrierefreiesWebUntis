@@ -4849,12 +4849,21 @@ async function performWebUntisSync(userOverride, passOverride) {
       });
     }
 
-    // Echte WebUntis-Klassenbucheinträge (classregevents) erfassen (z. B. Klassensprecherwahl, Schulsozialarbeit)
-    if (restClassregEvRes && restClassregEvRes.data && Array.isArray(restClassregEvRes.data.rows)) {
+    // Echte Untis-Klassenbucheinträge (classregevents) erfassen (sowohl persönliche STUDENT-Einträge als auch CLASS-Einträge)
+    const rawClassregRows =
+      (restClassregEvRes && restClassregEvRes.data && Array.isArray(restClassregEvRes.data.rows))
+        ? restClassregEvRes.data.rows
+        : ((restClassregEvRes && Array.isArray(restClassregEvRes.rows)) ? restClassregEvRes.rows : null);
+
+    if (rawClassregRows) {
       const evList = [];
-      restClassregEvRes.data.rows.forEach((row, rIdx) => {
-        // Nur Einträge für die eigene Klasse übernehmen
-        if (row.elementName && detectedKlasseName) {
+      rawClassregRows.forEach((row, rIdx) => {
+        const elemType = String(row.elemType || '').toUpperCase();
+        const isPersonalStudentEvent = (elemType === 'STUDENT');
+
+        // Persönliche Schüler-Einträge (elemType === 'STUDENT') IMMER behalten;
+        // Klasseneinträge nur für die eigene aktive Klasse übernehmen
+        if (!isPersonalStudentEvent && row.elementName && detectedKlasseName) {
           const rEl = String(row.elementName).trim().toLowerCase();
           const dKl = String(detectedKlasseName).trim().toLowerCase();
           if (rEl && !rEl.includes(dKl) && !dKl.includes(rEl)) {
@@ -4873,6 +4882,7 @@ async function performWebUntisSync(userOverride, passOverride) {
         evList.push({
           id: `classreg-event-${row.id || rIdx}-${isoDate}`,
           untisId: row.id,
+          elemType: isPersonalStudentEvent ? 'STUDENT' : 'CLASS',
           date: isoDate,
           time: row.createTime ? formatUntisTimeToStr(row.createTime) : '',
           timeStr: timeStr,
@@ -4882,7 +4892,7 @@ async function performWebUntisSync(userOverride, passOverride) {
           teacherCode: row.creatorName || '',
           klasse: klasseName,
           text: row.text || '',
-          category: row.categoryName || row.eventReasonName || 'Klassenbucheintrag'
+          category: row.categoryName || row.eventReasonName || (isPersonalStudentEvent ? 'Persönlicher Eintrag' : 'Klassenbucheintrag')
         });
       });
       if (evList.length > 0) {
@@ -6729,7 +6739,7 @@ function renderHomework() {
 
   // Klassenbuch (Lehrstoff) & Offizielle Klassenbucheinträge
   const classbook = appData.classbook || [];
-  const classregEvents = appData.classregEvents || [];
+  const classregEvents = getVisibleClassregEvents();
 
   // Zählbadges aktualisieren
   const allHw = appData.homework || [];
@@ -6831,21 +6841,12 @@ function renderHomework() {
   // FALL 1: SEPARATER PUNKT "OFFIZIELLE KLASSENBUCHEINTRÄGE"
   // ---------------------------------------------------------------------------
   if (filter === 'classreg') {
-    const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
-    const visibleClassregEvents = classregEvents.filter(ev => {
-      if (!ev) return false;
-      if (!activeKName) return true;
-      if (ev.klasse) {
-        const eKl = String(ev.klasse).trim().toLowerCase();
-        return eKl.includes(activeKName) || activeKName.includes(eKl);
-      }
-      return true;
-    });
+    const visibleClassregEvents = classregEvents;
 
     html += `
       <div class="banner-header" style="padding: 12px 0; margin-bottom: 16px;">
         <h3 class="section-subheading" style="margin: 0; font-size: 1.25rem;"><span class="emoji-icon" aria-hidden="true">📋 </span>Offizielle Klassenbucheinträge (${visibleClassregEvents.length} aus Untis)</h3>
-        <p class="field-hint">Offizielle Beschlüsse, Sprecherwahlen und Ankündigungen deiner Klasse ${escHtml(appData.config.klasse || '')} live aus dem WebUntis-Klassenbuch.</p>
+        <p class="field-hint">Offizielle Klassen- und persönliche Schülereinträge (${escHtml(appData.config.klasse || 'Eigene Klasse')}) live aus dem Untis-Klassenbuch.</p>
       </div>`;
 
     if (visibleClassregEvents.length === 0) {
@@ -6868,8 +6869,8 @@ function renderHomework() {
                 <span class="homework-date-badge" style="background: var(--bg-highlight); color: var(--text-color); font-weight: bold; font-size: 14px;">
                   <span class="emoji-icon" aria-hidden="true">📅 </span>${escHtml(dateFormatted)}${timeFormatted ? ' um ' + escHtml(timeFormatted) : ''}
                 </span>
-                <span class="urgent-badge" style="background: #e0e7ff; color: #3730a3; font-weight: bold; font-size: 13px;">
-                  <span class="emoji-icon" aria-hidden="true">🏫 </span>Klasse: ${escHtml(ev.klasse || appData.config.klasse || '')}
+                <span class="urgent-badge" style="background: ${ev.elemType === 'STUDENT' ? '#dcfce7' : '#e0e7ff'}; color: ${ev.elemType === 'STUDENT' ? '#166534' : '#3730a3'}; font-weight: bold; font-size: 13px;">
+                  <span class="emoji-icon" aria-hidden="true">${ev.elemType === 'STUDENT' ? '👤 ' : '🏫 '}</span>${ev.elemType === 'STUDENT' ? 'Persönlich: ' : 'Klasse: '}${escHtml(ev.klasse || appData.config.klasse || '')}
                 </span>
                 <span class="urgent-badge" style="background: #fef3c7; color: #92400e; font-weight: bold; font-size: 13px;">
                   <span class="emoji-icon" aria-hidden="true">📚 </span>Fach: ${escHtml(ev.subject || 'Allgemein')}
@@ -7016,6 +7017,20 @@ function renderHomework() {
   }
 
   container.innerHTML = html;
+}
+
+function getVisibleClassregEvents() {
+  const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
+  return (appData.classregEvents || []).filter(ev => {
+    if (!ev) return false;
+    if (String(ev.elemType || '').toUpperCase() === 'STUDENT') return true;
+    if (!activeKName) return true;
+    if (ev.klasse) {
+      const eKl = String(ev.klasse).trim().toLowerCase();
+      return eKl.includes(activeKName) || activeKName.includes(eKl);
+    }
+    return true;
+  });
 }
 
 function setHomeworkFilter(filterType) {
@@ -7697,16 +7712,7 @@ function toggleHomeworkCompleted(hwId) {
 function readHomeworkSummary() {
   const filter = appData.homeworkFilter || 'classreg';
   if (filter === 'classreg') {
-    const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
-    const events = (appData.classregEvents || []).filter(ev => {
-      if (!ev) return false;
-      if (!activeKName) return true;
-      if (ev.klasse) {
-        const eKl = String(ev.klasse).trim().toLowerCase();
-        return eKl.includes(activeKName) || activeKName.includes(eKl);
-      }
-      return true;
-    });
+    const events = getVisibleClassregEvents();
     if (events.length === 0) {
       speak('Es liegen aktuell keine offiziellen Klassenbucheinträge vor.', true);
       return;
@@ -7927,18 +7933,6 @@ function renderAbsences() {
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span class="absence-status ${statusClass}" style="font-weight: bold;">${statusLabel}</span>
-            <button type="button" class="btn btn-secondary" style="min-height: 32px; padding: 3px 8px; font-size: 0.85rem;"
-                    onclick="toggleAbsenceExcusedStatus('${abs.id}')"
-                    aria-label="${abs.isExcused ? 'Fehlzeit als unentschuldigt markieren' : 'Fehlzeit als entschuldigt markieren'}">
-              <span>${abs.isExcused ? 'Als offen markieren' : 'Als entschuldigt markieren'}</span>
-            </button>
-            ${isCustom ? `
-              <button type="button" class="btn btn-secondary" style="min-height: 32px; padding: 3px 8px; font-size: 0.85rem; color: var(--accent-danger);"
-                      onclick="deleteCustomAbsence('${abs.id}')"
-                      aria-label="Fehlzeit am ${dateStr} löschen">
-                <span class="emoji-icon" aria-hidden="true">🗑️ </span>Löschen
-              </button>
-            ` : ''}
           </div>
         </div>
         ${abs.subject ? `<div style="margin-top: 6px;"><span class="absence-subject"><span class="emoji-icon" aria-hidden="true">📘 </span>Fach: ${escHtml(abs.subject)}</span></div>` : ''}
@@ -8232,16 +8226,7 @@ function renderUrgentNotificationBanner() {
     return isNaN(d.getTime()) || d >= fourteenDaysAgo;
   });
   const activeNews = recentNews.slice(0, 3);
-  const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
-  const classregEvents = (appData.classregEvents || []).filter(ev => {
-    if (!ev) return false;
-    if (!activeKName) return true;
-    if (ev.klasse) {
-      const eKl = String(ev.klasse).trim().toLowerCase();
-      return eKl.includes(activeKName) || activeKName.includes(eKl);
-    }
-    return true;
-  });
+  const classregEvents = getVisibleClassregEvents();
 
   // Wenn keine offenen Aufgaben, keine anstehende Klausur, keine Mitteilungen und keine Klassenbucheinträge existieren, ausblenden
   if (homework.length === 0 && !nextExam && activeNews.length === 0 && classregEvents.length === 0) {
@@ -8459,16 +8444,7 @@ function readCombinedOverview() {
 
   let speech = 'Zentrale Übersicht: Tagesnachrichten, Warnungen und Fristen. ';
 
-  const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
-  const classreg = (appData.classregEvents || []).filter(ev => {
-    if (!ev) return false;
-    if (!activeKName) return true;
-    if (ev.klasse) {
-      const eKl = String(ev.klasse).trim().toLowerCase();
-      return eKl.includes(activeKName) || activeKName.includes(eKl);
-    }
-    return true;
-  });
+  const classreg = getVisibleClassregEvents();
   if (classreg.length > 0) {
     const klSpeech = appData.config.klasse ? `deiner Klasse ${appData.config.klasse}` : 'deiner Klasse';
     speech += `Du hast ${classreg.length} offizielle Klassenbucheinträge ${klSpeech}. `;
@@ -8656,18 +8632,11 @@ function initApp() {
       } else {
         triggerManualSync();
       }
-    } else if (e.key === 'k' || e.key === 'K') {
-      e.preventDefault();
-      if (currentTab !== 'absences') {
-        switchTab('absences');
-      }
-      toggleAbsenceComposer(true);
     } else if (e.key === 'Escape') {
       closeLessonDetails();
       closeGradeModal();
       closeFeedbackModal();
       toggleMessageComposer(false);
-      toggleAbsenceComposer(false);
     }
   });
 
