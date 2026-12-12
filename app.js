@@ -8795,36 +8795,16 @@ async function checkSoftwareUpdate() {
       return;
     }
 
-    // Android / Standalone Online-Versionsprüfung über GitHub (mit direktem APK-Link wie Windows Auto-Updater)
-    const androidUpdateInfo = await fetchAndroidLatestUpdateInfo(isNewerSemVer);
-    const remoteVer = androidUpdateInfo.remoteVer;
-    const localVer = androidUpdateInfo.localVer;
-    const apkDownloadUrl = androidUpdateInfo.apkUrl;
-
+    // Android wird über Neo Store / F-Droid aktualisiert (kein eigener In-App-Updater nötig)
     if (box) {
       box.style.display = 'block';
-      if (androidUpdateInfo.hasUpdate) {
-        box.innerHTML = `
-          <div style="background: rgba(21, 128, 61, 0.15); border: 2px solid var(--accent-ok); border-radius: 8px; padding: 14px;">
-            <strong style="color: var(--accent-ok);"><span class="emoji-icon" aria-hidden="true">🎉 </span>Neue Android-Version v${escHtml(remoteVer)} verfügbar!</strong>
-            <p style="margin-top: 6px; font-size: 14px;">Installierte Version: v${escHtml(localVer)}. Lade die neueste APK direkt herunter (oder aktualisiere über F-Droid / Neo Store):</p>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
-              <a href="${escHtml(apkDownloadUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration: none;">
-                <span class="emoji-icon" aria-hidden="true">📲 </span>v${escHtml(remoteVer)} APK direkt herunterladen
-              </a>
-            </div>
-          </div>
-        `;
-        announceSR(`Neue Android-Version ${remoteVer} verfügbar. Direkter Download-Link bereit.`, 'assertive');
-      } else {
-        box.innerHTML = `
-          <div style="background: rgba(2, 132, 199, 0.1); border: 2px solid var(--accent-info); border-radius: 8px; padding: 14px;">
-            <strong style="color: var(--accent-info);"><span class="emoji-icon" aria-hidden="true">✅ </span>Alles auf dem neuesten Stand!</strong>
-            <p style="margin-top: 6px; font-size: 14px;">Du nutzt bereits die aktuelle Version v${escHtml(remoteVer || localVer)}.</p>
-          </div>
-        `;
-        announceSR(`Du nutzt bereits die aktuellste Version ${remoteVer || localVer}. Keine Updates verfügbar.`, 'polite');
-      }
+      box.innerHTML = `
+        <div style="background: rgba(2, 132, 199, 0.1); border: 2px solid var(--accent-info); border-radius: 8px; padding: 14px;">
+          <strong style="color: var(--accent-info);"><span class="emoji-icon" aria-hidden="true">📦 </span>Updates über Neo Store / F-Droid</strong>
+          <p style="margin-top: 6px; font-size: 14px;">Auf Android werden Updates automatisch über deine Paketquelle im Neo Store bzw. F-Droid verwaltet.</p>
+        </div>
+      `;
+      announceSR('Auf Android werden Updates direkt über Neo Store oder F-Droid verwaltet.', 'polite');
     }
   } catch (e) {
     if (box) {
@@ -8845,105 +8825,20 @@ async function checkSoftwareUpdate() {
   }
 }
 
-async function fetchAndroidLatestUpdateInfo(isNewerFn) {
-  const compareSemVer = isNewerFn || ((remote, local) => {
-    const rp = String(remote || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
-    const lp = String(local || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
-    const len = Math.max(rp.length, lp.length);
-    for (let i = 0; i < len; i++) {
-      if ((rp[i] || 0) > (lp[i] || 0)) return true;
-      if ((rp[i] || 0) < (lp[i] || 0)) return false;
+// Auf Android werden Updates über Neo Store / F-Droid verwaltet (kein In-App-Updater nötig)
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof isNativeApp === 'function' && isNativeApp()) {
+      const detail = document.getElementById('update-status-detail');
+      if (detail) {
+        detail.textContent = 'Updates werden auf Android über Neo Store / F-Droid verwaltet.';
+      }
+      const btnUpd = document.getElementById('btn-check-update');
+      if (btnUpd) {
+        btnUpd.style.display = 'none';
+      }
     }
-    return false;
   });
-
-  const verUrl = 'https://raw.githubusercontent.com/Lauju1909/BarrierefreierStundenplanLWL-Android/main/www/version.json?t=' + Date.now();
-  let ghVerData = null;
-  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
-    try {
-      const capRes = await window.Capacitor.Plugins.CapacitorHttp.get({ url: verUrl });
-      if (capRes.status >= 200 && capRes.status < 300 && capRes.data) {
-        ghVerData = typeof capRes.data === 'string' ? JSON.parse(capRes.data) : capRes.data;
-      }
-    } catch (_) {}
-  }
-  if (!ghVerData) {
-    const ghVerRes = await fetch(verUrl, { cache: 'no-store' });
-    if (!ghVerRes.ok) throw new Error('HTTP ' + ghVerRes.status);
-    ghVerData = await ghVerRes.json();
-  }
-
-  const remoteVer = (ghVerData && ghVerData.version) ? String(ghVerData.version).trim() : '';
-  const verEl = document.getElementById('app-version-display');
-  const localVer = verEl ? verEl.textContent.replace(/^v/i, '').trim() : '';
-  const hasUpdate = !!(remoteVer && localVer && compareSemVer(remoteVer, localVer));
-  let apkUrl = 'https://github.com/Lauju1909/BarrierefreierStundenplanLWL-Android/releases/latest';
-
-  if (hasUpdate) {
-    try {
-      const relUrl = 'https://api.github.com/repos/Lauju1909/BarrierefreierStundenplanLWL-Android/releases/latest';
-      let relData = null;
-      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
-        const capRel = await window.Capacitor.Plugins.CapacitorHttp.get({
-          url: relUrl,
-          headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'BarrierefreiesWebUntis-Android' }
-        });
-        if (capRel.status >= 200 && capRel.status < 300 && capRel.data) {
-          relData = typeof capRel.data === 'string' ? JSON.parse(capRel.data) : capRel.data;
-        }
-      } else {
-        const relRes = await fetch(relUrl, { headers: { 'Accept': 'application/vnd.github+json' } });
-        if (relRes.ok) relData = await relRes.json();
-      }
-      if (relData && Array.isArray(relData.assets)) {
-        const apkAsset = relData.assets.find(a => a && a.name && a.name.toLowerCase().endsWith('.apk') && a.browser_download_url);
-        if (apkAsset) apkUrl = apkAsset.browser_download_url;
-      }
-    } catch (_) {}
-  }
-
-  return { remoteVer, localVer, hasUpdate, apkUrl };
-}
-
-function showAndroidUpdateBanner(info) {
-  if (!info || !info.hasUpdate) return;
-  if (document.getElementById('android-auto-update-banner')) return;
-  const mainEl = document.getElementById('view-content-area') || document.body;
-  const banner = document.createElement('div');
-  banner.id = 'android-auto-update-banner';
-  banner.setAttribute('role', 'region');
-  banner.setAttribute('aria-label', 'App-Update verfügbar');
-  banner.style.cssText = 'margin: 0 0 16px 0; padding: 14px 16px; border-radius: 10px; border: 2px solid var(--accent-ok); background: rgba(21, 128, 61, 0.14); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;';
-  banner.innerHTML = `
-    <div>
-      <strong style="color: var(--accent-ok);"><span class="emoji-icon" aria-hidden="true">🎉 </span>Neues Update v${escHtml(info.remoteVer)} verfügbar!</strong>
-      <div style="font-size: 14px; margin-top: 2px;">Installiert: v${escHtml(info.localVer)} • Direkt als APK oder über F-Droid installierbar.</div>
-    </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <a href="${escHtml(info.apkUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration: none;">
-        <span class="emoji-icon" aria-hidden="true">📲 </span>Jetzt laden (v${escHtml(info.remoteVer)})
-      </a>
-      <button type="button" class="btn btn-secondary" onclick="const b=document.getElementById('android-auto-update-banner'); if(b) b.remove();" aria-label="Update-Hinweis schließen">
-        Schließen
-      </button>
-    </div>
-  `;
-  mainEl.prepend(banner);
-  announceSR(`Neues Android-Update auf Version ${info.remoteVer} verfügbar.`, 'polite');
-}
-
-// Automatischer Hintergrund-Update-Check auf Android (wie auf Windows)
-if (typeof window !== 'undefined') {
-  setTimeout(async () => {
-    try {
-      if (typeof isNativeApp === 'function' && isNativeApp()) {
-        const info = await fetchAndroidLatestUpdateInfo();
-        if (info && info.hasUpdate) {
-          showAndroidUpdateBanner(info);
-        }
-      }
-    } catch (_) {}
-  }, 8000);
 }
 
 // =============================================================================
