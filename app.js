@@ -10219,9 +10219,6 @@ function renderGradesView(fromSelect = false) {
                       <span class="grade-badge-value ${badgeClass}" title="${hasGrade ? 'Eingetragene Note: ' + gr.mark : 'Ausstehend / noch nicht benotet'}">
                         ${hasGrade ? gr.mark : 'Offen'}
                       </span>
-                      <button type="button" class="btn btn-secondary" style="min-height: 36px; padding: 4px 10px; font-size: 13px;" onclick="openAddGradeModal('${ex.id}')" aria-label="Notiz oder Note zu Klausur am ${dateFormatted} eintragen">
-                        <span><span class="emoji-icon" aria-hidden="true">${hasGrade ? '✏️ ' : '➕ '}</span>Notiz</span>
-                      </button>
                     </div>
                   </div>
                 `;

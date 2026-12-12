@@ -1020,63 +1020,6 @@
   </div>
 
   <!-- =========================================================================
-       MODAL: KLAUSURNOTE EINTRAGEN / BEARBEITEN
-       ========================================================================= -->
-  <div id="modal-add-grade" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-grade-title" style="display: none;" onclick="handleGradeModalBackdropClick(event)">
-    <div class="modal-card" role="document">
-      <div class="modal-header">
-        <h3 id="modal-grade-title" class="modal-title" data-i18n="gradeModalTitle">Klausurnote eintragen</h3>
-        <button type="button" class="modal-close-btn" onclick="closeGradeModal()" aria-label="Modal schließen (Taste Esc)"><span class="emoji-icon" aria-hidden="true">✕</span></button>
-      </div>
-      <form id="form-save-grade" onsubmit="handleSaveGradeSubmit(event)">
-        <div class="modal-body">
-          <div class="form-group">
-            <label for="grade-exam-select" class="field-label"><strong><span data-i18n="selectExamLabel">Klausur / Termin auswählen:</span></strong> <span class="required-star">*</span></label>
-            <select id="grade-exam-select" class="large-select" required onchange="handleGradeExamSelectionChange(event)">
-              <!-- Dynamisch mit den 13 Klausuren befüllt -->
-            </select>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label for="grade-mark-select" class="field-label"><strong><span data-i18n="gradeAchievedLabel">Erzielte Note:</span></strong> <span class="required-star">*</span></label>
-              <select id="grade-mark-select" class="large-select" required>
-                <option value="1.0">1,0 (Sehr gut)</option>
-                <option value="1.3">1,3 (Sehr gut -)</option>
-                <option value="1.7">1,7 (Gut +)</option>
-                <option value="2.0" selected>2,0 (Gut)</option>
-                <option value="2.3">2,3 (Gut -)</option>
-                <option value="2.7">2,7 (Befriedigend +)</option>
-                <option value="3.0">3,0 (Befriedigend)</option>
-                <option value="3.3">3,3 (Befriedigend -)</option>
-                <option value="3.7">3,7 (Ausreichend +)</option>
-                <option value="4.0">4,0 (Ausreichend)</option>
-                <option value="5.0">5,0 (Mangelhaft)</option>
-                <option value="6.0">6,0 (Ungenügend)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="grade-points-input" class="field-label"><strong><span data-i18n="gradePointsLabel">Punkte / Prozent (optional):</span></strong></label>
-              <input type="text" id="grade-points-input" class="large-input" placeholder="z. B. 45 / 50 Pkt (90%)">
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="grade-note-input" class="field-label"><strong><span data-i18n="gradeNoteLabel">Bemerkung der Lehrkraft (optional):</span></strong></label>
-            <input type="text" id="grade-note-input" class="large-input" placeholder="z. B. Gute Argumentation in Teil 2">
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" onclick="closeGradeModal()">
-            <span data-i18n="cancel">Abbrechen (Esc)</span>
-          </button>
-          <button type="submit" class="btn btn-primary" id="btn-save-grade-submit">
-            <span class="emoji-icon" aria-hidden="true">💾 </span><strong><span data-i18n="saveGradeBtn">Note speichern</span></strong>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- =========================================================================
        MODAL: EIGENE HAUSAUFGABE HINZUFÜGEN
        ========================================================================= -->
   <div id="modal-add-homework" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-hw-title" style="display: none;" onclick="handleAddHwModalBackdropClick(event)">
