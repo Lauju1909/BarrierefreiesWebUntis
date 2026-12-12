@@ -1,7 +1,7 @@
 {
-  "version": "1.9.45",
+  "version": "1.9.46",
   "name": "Barrierefreies WebUntis",
-  "buildDate": "2026-12-11",
+  "buildDate": "2026-12-12",
   "repository": "https://github.com/Lauju1909/BarrierefreiesWebUntis",
   "executable": "Barrierefreies_WebUntis.exe",
   "features": [
