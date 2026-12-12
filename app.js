@@ -8751,28 +8751,45 @@ async function checkSoftwareUpdate() {
   const nativeMode = (typeof isNativeApp === 'function' && isNativeApp());
 
   try {
+    const isNewerSemVer = (remote, local) => {
+      const rp = String(remote || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+      const lp = String(local || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+      const len = Math.max(rp.length, lp.length);
+      for (let i = 0; i < len; i++) {
+        const rv = rp[i] || 0;
+        const lv = lp[i] || 0;
+        if (rv > lv) return true;
+        if (rv < lv) return false;
+      }
+      return false;
+    };
+
     if (!nativeMode) {
-      const res = await fetch('/api/update/check');
+      const res = await fetch('/api/update/check?t=' + Date.now(), { cache: 'no-store' });
       const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || ('HTTP ' + res.status));
+      }
+      const verLabel = data.newVersion || data.currentVersion || '';
       if (box) {
         box.style.display = 'block';
         if (data.updated) {
           box.innerHTML = `
             <div style="background: rgba(21, 128, 61, 0.15); border: 2px solid var(--accent-ok); border-radius: 8px; padding: 14px;">
               <strong style="color: var(--accent-ok);"><span class="emoji-icon" aria-hidden="true">🎉 </span>Neues Update erfolgreich heruntergeladen!</strong>
-              <p style="margin-top: 6px; font-size: 14px;">Version ${data.currentVersion} wurde installiert. Die Seite wird jetzt neu geladen...</p>
+              <p style="margin-top: 6px; font-size: 14px;">Version v${escHtml(verLabel)} wurde installiert. Die Seite wird jetzt neu geladen...</p>
             </div>
           `;
-          announceSR(`Ein neues Update auf Version ${data.currentVersion} wurde installiert. Seite lädt neu.`, 'assertive');
-          setTimeout(() => { window.location.reload(); }, 2000);
+          announceSR(`Ein neues Update auf Version ${verLabel} wurde installiert. Seite lädt neu.`, 'assertive');
+          setTimeout(() => { window.location.reload(); }, 2500);
         } else {
           box.innerHTML = `
             <div style="background: rgba(2, 132, 199, 0.1); border: 2px solid var(--accent-info); border-radius: 8px; padding: 14px;">
               <strong style="color: var(--accent-info);"><span class="emoji-icon" aria-hidden="true">✅ </span>Alles auf dem neuesten Stand!</strong>
-              <p style="margin-top: 6px; font-size: 14px;">Du nutzt bereits die aktuellste Version ${data.currentVersion}.</p>
+              <p style="margin-top: 6px; font-size: 14px;">Du nutzt bereits die aktuellste Version v${escHtml(verLabel)}.</p>
             </div>
           `;
-          announceSR(`Du nutzt bereits die aktuellste Version ${data.currentVersion}. Keine Updates verfügbar.`, 'polite');
+          announceSR(`Du nutzt bereits die aktuellste Version ${verLabel}. Keine Updates verfügbar.`, 'polite');
         }
       }
       return;
@@ -8787,7 +8804,7 @@ async function checkSoftwareUpdate() {
 
     if (box) {
       box.style.display = 'block';
-      if (remoteVer && localVer && remoteVer !== localVer) {
+      if (remoteVer && localVer && isNewerSemVer(remoteVer, localVer)) {
         box.innerHTML = `
           <div style="background: rgba(21, 128, 61, 0.15); border: 2px solid var(--accent-ok); border-radius: 8px; padding: 14px;">
             <strong style="color: var(--accent-ok);"><span class="emoji-icon" aria-hidden="true">🎉 </span>Neue Android-Version v${escHtml(remoteVer)} verfügbar!</strong>

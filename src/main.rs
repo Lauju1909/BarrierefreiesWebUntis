@@ -14,6 +14,7 @@ use tokio::sync::broadcast;
 use crate::browser::launch_best_browser;
 use crate::routes::canteen::spawn_canteen_auto_updater;
 use crate::routes::create_router;
+use crate::routes::system::spawn_auto_updater;
 use crate::state::AppState;
 
 const DEFAULT_PORT: u16 = 48250;
@@ -84,6 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 4. Background tasks
     spawn_canteen_auto_updater(app_state.clone());
+    spawn_auto_updater(app_state.clone());
 
     // 5. Launch browser
     let launch_url = format!("http://127.0.0.1:{}/index.html", active_port);
