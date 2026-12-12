@@ -3308,7 +3308,7 @@ async function performWebUntisSync(userOverride, passOverride) {
       callWebUntisApi('getHolidays', {}).catch(() => ({})),
       callWebUntisApi('getNewsWidgetData', {}).catch(() => callWebUntisApi('getNewsWidget', {}).catch(() => ({}))),
       callWebUntisRest(`/api/classreg/grade/grading/list?studentId=${effectiveStudentId}&schoolyearId=${effectiveSyId}`, jwtToken).catch(() => null),
-      callWebUntisRest(`/api/classreg/grade/gradeList?personId=${effectiveStudentId}&startDate=20240801&endDate=20270731`, jwtToken).catch(() => null),
+      callWebUntisRest(`/api/classreg/grade/gradeList?personId=${effectiveStudentId}&startDate=${syRange.startDateNum}&endDate=${syRange.endDateNum}`, jwtToken).catch(() => null),
       callWebUntisRest(`/api/classreg/classregevents?studentId=${effectiveStudentId}&startDate=${syRange.startDateNum}&endDate=${syRange.endDateNum}`, jwtToken).catch(() => null),
       callWebUntisRest('/api/rest/view/v1/messages', jwtToken).catch(() => null),
       callWebUntisApi('getMessagesOfDay2017', [{ date: formatDateToUntis(now), ...(authObjFull ? { auth: authObjFull } : {}) }]).catch(() => ({})),
@@ -5053,8 +5053,18 @@ async function performWebUntisSync(userOverride, passOverride) {
       appData.webuntisFinalMarks = restGradingRes.data.finalMarkByLessonId || {};
     }
     if (restGradeListRes && restGradeListRes.data && Array.isArray(restGradeListRes.data) && restGradeListRes.data.length > 0) {
-      appData.webuntisGradeList = restGradeListRes.data;
-      logClient(`performWebUntisSync: ${restGradeListRes.data.length} offizielle Noten aus Untis erfasst.`);
+      const mergedMap = new Map();
+      const existingGrades = Array.isArray(appData.webuntisGradeList) ? appData.webuntisGradeList : [];
+      existingGrades.forEach((g, idx) => {
+        const key = (g && g.grade && g.grade.id) ? String(g.grade.id) : `old-${idx}-${g && g.subject}-${g && g.grade && g.grade.date}`;
+        mergedMap.set(key, g);
+      });
+      restGradeListRes.data.forEach((g, idx) => {
+        const key = (g && g.grade && g.grade.id) ? String(g.grade.id) : `new-${idx}-${g && g.subject}-${g && g.grade && g.grade.date}`;
+        mergedMap.set(key, g);
+      });
+      appData.webuntisGradeList = Array.from(mergedMap.values());
+      logClient(`performWebUntisSync: ${restGradeListRes.data.length} offizielle Noten aus Untis erfasst (gesamt: ${appData.webuntisGradeList.length}).`);
     }
 
 
@@ -9670,6 +9680,54 @@ function getSubjectInfo(code, schoolYear = null) {
   };
 }
 
+function getNumericGradeValue(g) {
+  if (!g || !g.grade || !g.grade.mark) return null;
+  const mk = g.grade.mark;
+  const nameLow = String(mk.name || '').trim().toLowerCase();
+  if (
+    nameLow === 'leer' ||
+    nameLow === 'n.b.' ||
+    nameLow === 'o.b.' ||
+    nameLow === '---' ||
+    nameLow.startsWith('entsch') ||
+    nameLow.startsWith('attest')
+  ) {
+    return null;
+  }
+  const dv = Number(mk.markDisplayValue);
+  if (Number.isFinite(dv) && dv >= 0.5 && dv <= 6.5) {
+    return dv;
+  }
+  const mv = Number(mk.markValue);
+  if (Number.isFinite(mv) && mv >= 50 && mv <= 650) {
+    return mv / 100;
+  }
+  return null;
+}
+
+function calculateWeightedGradeAverage(gradesArr) {
+  if (!Array.isArray(gradesArr) || gradesArr.length === 0) {
+    return { avg: null, validCount: 0, validGrades: [] };
+  }
+  let weightedSum = 0;
+  let totalWeight = 0;
+  const validGrades = [];
+  gradesArr.forEach(g => {
+    const val = getNumericGradeValue(g);
+    if (val === null) return;
+    const rawW = g && g.grade && Number(g.grade.weight);
+    const w = (Number.isFinite(rawW) && rawW > 0) ? rawW : 1;
+    weightedSum += val * w;
+    totalWeight += w;
+    validGrades.push(g);
+  });
+  return {
+    avg: totalWeight > 0 ? (weightedSum / totalWeight) : null,
+    validCount: validGrades.length,
+    validGrades
+  };
+}
+
 function setGradeSchoolYear(sy, fromSelect = false) {
   appData.selectedGradeSchoolYear = sy;
   saveAppData();
@@ -9685,17 +9743,14 @@ function announceGradeSchoolYearChange(sy) {
     ? allGrades
     : allGrades.filter(g => getGradeSchoolYear(g) === sy);
 
-  const validGrades = activeGrades.filter(g => {
-    const mk = g.grade && g.grade.mark;
-    return mk && mk.markDisplayValue > 0 && mk.name !== 'leer';
-  });
-  const gradeSum = validGrades.reduce((sum, g) => sum + g.grade.mark.markDisplayValue, 0);
-  const overallGpa = validGrades.length > 0 ? (gradeSum / validGrades.length).toFixed(1).replace('.', ',') : null;
+  const statsAnn = calculateWeightedGradeAverage(activeGrades);
+  const validGrades = statsAnn.validGrades;
+  const overallGpa = statsAnn.avg !== null ? statsAnn.avg.toFixed(2).replace('.', ',') : null;
 
   const label = (sy === '2026/2027')
     ? 'Schuljahr 2026/2027 (Aktuell)'
     : (sy === 'all' ? 'Alle Schuljahre' : `Schuljahr ${sy}`);
-  const countText = activeGrades.length === 1 ? '1 Note erfasst' : `${activeGrades.length} Noten erfasst`;
+  const countText = validGrades.length === 1 ? '1 bewertete Note' : `${validGrades.length} bewertete Noten`;
   const schnittText = overallGpa ? `Gesamtschnitt ${overallGpa}` : 'noch keine Noten bewertet';
 
   const speechText = `${label} ausgewählt. ${countText}. ${schnittText}.`;
@@ -9724,50 +9779,43 @@ function renderGradesView(fromSelect = false) {
   const manualGrades = appData.grades || {};
   const finalMarks = appData.webuntisFinalMarks || {};
 
-  // Schuljahre dynamisch aus allen Noten zählen und Durchschnitte ermitteln
-  const syCounts = {};
-  const sySums = {};
-  const syValidCounts = {};
+  // Schuljahre dynamisch aus allen Noten zählen und Durchschnitte exakt ermitteln
+  const syGroups = {};
   allGrades.forEach(g => {
     const sy = getGradeSchoolYear(g);
     if (sy) {
-      syCounts[sy] = (syCounts[sy] || 0) + 1;
-      const mk = g.grade && g.grade.mark;
-      if (mk && mk.markDisplayValue > 0 && mk.name !== 'leer') {
-        sySums[sy] = (sySums[sy] || 0) + mk.markDisplayValue;
-        syValidCounts[sy] = (syValidCounts[sy] || 0) + 1;
-      }
+      if (!syGroups[sy]) syGroups[sy] = [];
+      syGroups[sy].push(g);
     }
   });
-  if (!syCounts['2026/2027']) syCounts['2026/2027'] = 0;
+  if (!syGroups['2026/2027']) syGroups['2026/2027'] = [];
 
   // Standard-Schuljahr bestimmen: wenn aktuelles Jahr noch 0 Noten hat, 2025/2026 vorauswählen
   let selectedSy = appData.selectedGradeSchoolYear;
   if (!selectedSy) {
-    selectedSy = (syCounts['2026/2027'] > 0) ? '2026/2027' : '2025/2026';
+    selectedSy = (calculateWeightedGradeAverage(syGroups['2026/2027']).validCount > 0) ? '2026/2027' : '2025/2026';
     appData.selectedGradeSchoolYear = selectedSy;
   }
 
   // Alle Schuljahre mit Noten dynamisch auflisten + aktuelles Schuljahr
-  const yearKeys = Object.keys(syCounts).sort().reverse();
+  const yearKeys = Object.keys(syGroups).sort().reverse();
   const syOptions = yearKeys.map(sy => {
-    const cnt = syCounts[sy] || 0;
-    const vCnt = syValidCounts[sy] || 0;
-    const gpa = vCnt > 0 ? (sySums[sy] / vCnt).toFixed(1).replace('.', ',') : null;
+    const syStats = calculateWeightedGradeAverage(syGroups[sy]);
+    const vCnt = syStats.validCount;
+    const gpa = syStats.avg !== null ? syStats.avg.toFixed(2).replace('.', ',') : null;
     let label = (sy === '2026/2027') ? `Schuljahr ${sy} (Aktuell)` : `Schuljahr ${sy}`;
-    let desc = `${cnt} ${cnt === 1 ? 'Note erfasst' : 'Noten erfasst'}`;
+    let desc = `${vCnt} ${vCnt === 1 ? 'Note erfasst' : 'Noten erfasst'}`;
     if (gpa) desc += `, Schnitt Ø ${gpa}`;
-    else if (cnt === 0) desc += ', noch kein Schnitt';
+    else if (vCnt === 0) desc += ', noch kein Schnitt';
     return { id: sy, label, desc };
   });
 
-  const allValidCnt = allGrades.filter(g => g.grade && g.grade.mark && g.grade.mark.markDisplayValue > 0 && g.grade.mark.name !== 'leer');
-  const allSum = allValidCnt.reduce((s, g) => s + g.grade.mark.markDisplayValue, 0);
-  const allGpa = allValidCnt.length > 0 ? (allSum / allValidCnt.length).toFixed(1).replace('.', ',') : null;
+  const allStats = calculateWeightedGradeAverage(allGrades);
+  const allGpa = allStats.avg !== null ? allStats.avg.toFixed(2).replace('.', ',') : null;
   syOptions.push({
     id: 'all',
     label: 'Alle Schuljahre',
-    desc: `${allGrades.length} Noten erfasst${allGpa ? ', Schnitt Ø ' + allGpa : ''}`
+    desc: `${allStats.validCount} Noten erfasst${allGpa ? ', Schnitt Ø ' + allGpa : ''}`
   });
 
   // Oberes Schuljahr-Auswahlmenü (Kombinationsfeld) synchronisieren
@@ -9791,21 +9839,18 @@ function renderGradesView(fromSelect = false) {
     ? allGrades
     : allGrades.filter(g => getGradeSchoolYear(g) === selectedSy);
 
-  // Statistik berechnen
-  const validGrades = activeGrades.filter(g => {
-    const mk = g.grade && g.grade.mark;
-    return mk && mk.markDisplayValue > 0 && mk.name !== 'leer';
-  });
-  const gradeSum = validGrades.reduce((sum, g) => sum + g.grade.mark.markDisplayValue, 0);
-  const overallGpa = validGrades.length > 0 ? (gradeSum / validGrades.length).toFixed(1) : '--';
-  const writtenCount = activeGrades.filter(isWrittenExam).length;
-  const oralCount = activeGrades.filter(g => !isWrittenExam(g)).length;
+  // Statistik exakt berechnen (nur gültige bewertete Noten, gewichtet falls Gewicht vorhanden)
+  const activeStats = calculateWeightedGradeAverage(activeGrades);
+  const validGrades = activeStats.validGrades;
+  const overallGpa = activeStats.avg !== null ? activeStats.avg.toFixed(2) : '--';
+  const writtenCount = validGrades.filter(isWrittenExam).length;
+  const oralCount = validGrades.filter(g => !isWrittenExam(g)).length;
 
   // Info-Badge neben dem Dropdown aktualisieren
   const infoBadge = document.getElementById('grade-schoolyear-info-badge');
   if (infoBadge) {
     const gpaDisplay = overallGpa !== '--' ? `Ø ${overallGpa.replace('.', ',')}` : 'Kein Schnitt';
-    infoBadge.textContent = `${activeGrades.length} Noten • Schnitt ${gpaDisplay}`;
+    infoBadge.textContent = `${validGrades.length} Noten • Schnitt ${gpaDisplay}`;
   }
 
   // Stat-Karten aktualisieren
@@ -9817,7 +9862,7 @@ function renderGradesView(fromSelect = false) {
   const subjectsCountEl = document.getElementById('stat-grade-subjects-count');
 
   if (gpaEl) gpaEl.textContent = overallGpa !== '--' ? `Ø ${overallGpa.replace('.', ',')}` : '--';
-  if (totalGradesEl) totalGradesEl.textContent = String(activeGrades.length);
+  if (totalGradesEl) totalGradesEl.textContent = String(validGrades.length);
   if (writtenEl) writtenEl.textContent = String(writtenCount);
   if (oralEl) oralEl.textContent = String(oralCount);
   if (gradedExamsEl) gradedExamsEl.textContent = `${writtenCount} KA / ${oralCount} SL`;
@@ -9879,15 +9924,12 @@ function renderGradesView(fromSelect = false) {
       ? subj.fullName
       : '';
 
-    const subjValid = subjGrades.filter(g => {
-      const mk = g.grade && g.grade.mark;
-      return mk && mk.markDisplayValue > 0 && mk.name !== 'leer';
-    });
-    const subjSum = subjValid.reduce((sum, g) => sum + g.grade.mark.markDisplayValue, 0);
-    const subjAvg = subjValid.length > 0 ? (subjSum / subjValid.length).toFixed(1) : null;
+    const subjStats = calculateWeightedGradeAverage(subjGrades);
+    const subjValid = subjStats.validGrades;
+    const subjAvg = subjStats.avg !== null ? subjStats.avg.toFixed(2) : null;
 
-    const written = subjGrades.filter(isWrittenExam);
-    const oral = subjGrades.filter(g => !isWrittenExam(g));
+    const written = subjValid.filter(isWrittenExam);
+    const oral = subjValid.filter(g => !isWrittenExam(g));
 
     // Passende anstehende Klausuren aus dem Stundenplan/Kalender (strikt nach gewähltem Schuljahr filtern!)
     const upcomingExams = exams.filter(ex => {
@@ -9929,7 +9971,7 @@ function renderGradesView(fromSelect = false) {
                 <span class="emoji-icon" aria-hidden="true">🏆 </span>${escHtml(officialMarkDisplay)}
               </span>
             ` : (subjAvg ? `
-              <span class="grade-average-badge" title="Notendurchschnitt ${subjAvg.replace('.', ',')} aus ${subjGrades.length} Noten">
+              <span class="grade-average-badge" title="Notendurchschnitt ${subjAvg.replace('.', ',')} aus ${subjValid.length} bewerteten Noten">
                 Ø ${subjAvg.replace('.', ',')}
               </span>
             ` : `
@@ -9945,9 +9987,9 @@ function renderGradesView(fromSelect = false) {
             <div style="color: #15803d; font-weight: bold;">
               <span class="emoji-icon" aria-hidden="true">✅ </span>Offizielle Zeugnisnote aus Untis: <strong>${escHtml(officialMarkDisplay)}</strong>
             </div>
-          ` : (subjGrades.length > 0 ? `
+          ` : (subjValid.length > 0 ? `
             <div style="color: var(--text-secondary);">
-              <span class="emoji-icon" aria-hidden="true">📊 </span><strong>Leistungsstand:</strong> ${subjGrades.length} Noten erfasst (Ø ${subjAvg ? subjAvg.replace('.', ',') : '--'}) • ${written.length} Klassenarbeiten, ${oral.length} sonstige Leistungen.
+              <span class="emoji-icon" aria-hidden="true">📊 </span><strong>Leistungsstand:</strong> ${subjValid.length} bewertete Noten (Ø ${subjAvg ? subjAvg.replace('.', ',') : '--'}) • ${written.length} Klassenarbeiten, ${oral.length} sonstige Leistungen.
             </div>
           ` : `
             <div style="color: var(--text-secondary);">
