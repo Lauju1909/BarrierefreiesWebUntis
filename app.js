@@ -2725,10 +2725,15 @@ async function performWebUntisSync(userOverride, passOverride) {
     });
 
     if (!authRes || authRes.error) {
-      lastLoginAuthError = authRes ? authRes.error : null;
-      console.warn('WebUntis Login Error:', authRes ? authRes.error : 'Unbekannt');
+      const errObj = authRes ? authRes.error : null;
+      const errCode = errObj && typeof errObj.code === 'number' ? errObj.code : -1;
+      const isNetworkErr = !authRes || errCode === -1;
+      lastLoginAuthError = errObj;
+      console.warn('WebUntis Sync/Login Hinweis:', errObj || 'Server nicht erreichbar');
       isSyncInProgress = false;
-      if (syncStatusText) syncStatusText.textContent = 'Fehler beim Login';
+      if (syncStatusText) {
+        syncStatusText.textContent = isNetworkErr ? 'Offline (Zwischenspeicher aktiv)' : 'Fehler beim Login';
+      }
       if (refreshBtn) refreshBtn.classList.remove('loading');
       return false;
     }
@@ -8216,7 +8221,17 @@ function renderUrgentNotificationBanner() {
   const nextExam = upcomingExams.length > 0 ? upcomingExams[0] : null;
 
   const messages = appData.messages || [];
-  const activeNews = messages.filter(m => m.type === 'news' || m.type === 'inbox');
+  const fourteenDaysAgo = new Date(now);
+  fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+  const allActiveNews = messages
+    .filter(m => m && (m.type === 'news' || m.type === 'inbox'))
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  const recentNews = allActiveNews.filter(m => {
+    if (!m.date) return true;
+    const d = new Date(m.date);
+    return isNaN(d.getTime()) || d >= fourteenDaysAgo;
+  });
+  const activeNews = recentNews.slice(0, 3);
   const activeKName = ((appData.config && appData.config.klasse) || '').trim().toLowerCase();
   const classregEvents = (appData.classregEvents || []).filter(ev => {
     if (!ev) return false;
@@ -8281,12 +8296,14 @@ function renderUrgentNotificationBanner() {
       </div>`;
   });
 
-  // 0b. Schulinformationen / Tagesnachrichten
+  // 0b. Aktuelle Schulinformationen / Tagesnachrichten (kompakte Vorschau, alle weiteren im Reiter 6)
   activeNews.forEach(msg => {
     const isNews = msg.type === 'news';
     const badgeText = isNews ? 'Tagesnachricht' : 'Neue Mitteilung';
     const badgeLabel = isNews ? '<span class="emoji-icon" aria-hidden="true">📢 </span>Tagesnachricht' : '<span class="emoji-icon" aria-hidden="true">💬 </span>Neue Mitteilung';
     const dateFormatted = msg.date ? (formatGermanDate(new Date(msg.date)) || 'Aktuell') : 'Aktuell';
+    const rawMsgText = String(msg.text || msg.body || '').replace(/\s+/g, ' ').trim();
+    const previewText = rawMsgText.length > 200 ? (rawMsgText.slice(0, 197) + '…') : rawMsgText;
     itemsHtml += `
       <div class="urgent-item" style="border-left: 6px solid #eab308;" tabindex="0" role="article" aria-label="${escHtml(badgeText)}: ${escHtml(msg.subject || 'Nachricht')}">
         <div class="urgent-item-header">
@@ -8295,7 +8312,7 @@ function renderUrgentNotificationBanner() {
         </div>
         <div>
           <h4 class="urgent-item-subject">${escHtml(msg.subject || 'Schulinformation')}</h4>
-          <p class="urgent-item-desc">${escHtml(msg.text || msg.body || '')}</p>
+          <p class="urgent-item-desc">${escHtml(previewText)}</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
           <button type="button" class="btn btn-secondary urgent-action-btn" onclick="switchTab('messages')" aria-label="Zu den Mitteilungen wechseln">
