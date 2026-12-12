@@ -368,8 +368,11 @@ pub async fn webuntis_proxy_handler(
         .header("Accept", "application/json, text/plain, */*")
         .header("Content-Type", "application/json; charset=utf-8");
 
-    let tenant_id = headers.get("tenant-id").and_then(|v| v.to_str().ok()).unwrap_or("5238400");
-    req_builder = req_builder.header("tenant-id", tenant_id);
+    let tenant_id_hdr = headers.get("tenant-id").and_then(|v| v.to_str().ok()).filter(|s| !s.is_empty());
+    let tenant_id = tenant_id_hdr.or(if sch == "lwl-bk-soest" { Some("5238400") } else { None });
+    if let Some(tid) = tenant_id {
+        req_builder = req_builder.header("tenant-id", tid);
+    }
 
     let sy_id = headers.get("x-webuntis-api-school-year-id").and_then(|v| v.to_str().ok()).unwrap_or("18");
     req_builder = req_builder.header("x-webuntis-api-school-year-id", sy_id);
@@ -384,11 +387,15 @@ pub async fn webuntis_proxy_handler(
     }
 
     let school_b64 = base64_encode(sch.as_bytes());
-    let mut cookie_header = format!("Tenant-Id={}; schoolname=_{}", tenant_id, school_b64);
-    if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
-        cookie_header.push_str(&format!("; JSESSIONID={}", sid));
+    let mut cookie_parts = Vec::new();
+    if let Some(tid) = tenant_id {
+        cookie_parts.push(format!("Tenant-Id={}", tid));
     }
-    req_builder = req_builder.header("Cookie", cookie_header);
+    cookie_parts.push(format!("schoolname=_{}", school_b64));
+    if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
+        cookie_parts.push(format!("JSESSIONID={}", sid));
+    }
+    req_builder = req_builder.header("Cookie", cookie_parts.join("; "));
 
     if !body_vec.is_empty() {
         req_builder = req_builder.body(body_vec);

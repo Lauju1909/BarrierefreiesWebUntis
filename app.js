@@ -2431,6 +2431,7 @@ async function callWebUntisApi(method, params = {}, _isRetry = false) {
       const isDirect = ep.startsWith('https://' + srv);
       const headers = {
         'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json, text/plain, */*',
         'User-Agent': 'WebUntis/Mobile (Android; de)'
       };
 
@@ -2442,9 +2443,20 @@ async function callWebUntisApi(method, params = {}, _isRetry = false) {
         }
       }
 
+      const tenantIdVal = (appData.config && appData.config.tenantId) || (sch === 'lwl-bk-soest' ? '5238400' : '');
+      if (tenantIdVal) {
+        headers['tenant-id'] = tenantIdVal;
+      }
+
+      const cookieParts = [];
+      if (tenantIdVal) cookieParts.push(`Tenant-Id=${tenantIdVal}`);
+      try { cookieParts.push(`schoolname=_${btoa(sch)}`); } catch (_) {}
       if (webuntisSessionId) {
         headers['X-JSESSIONID'] = webuntisSessionId;
-        headers['Cookie'] = `JSESSIONID=${webuntisSessionId}`;
+        cookieParts.push(`JSESSIONID=${webuntisSessionId}`);
+      }
+      if (cookieParts.length > 0) {
+        headers['Cookie'] = cookieParts.join('; ');
       }
       if (appData.config && appData.config.appSharedSecret) {
         headers['X-Untis-Secret'] = appData.config.appSharedSecret;
@@ -2494,7 +2506,11 @@ async function callWebUntisApi(method, params = {}, _isRetry = false) {
         if (m) webuntisSessionId = m[1];
       }
 
-      const data = await res.json();
+      const rawText = await res.text();
+      if (!rawText || /^\s*<(?:!doctype|html)/i.test(rawText)) {
+        throw new Error('WebUntis lieferte HTML statt JSON (Sitzung/Endpunkt ungültig).');
+      }
+      const data = JSON.parse(rawText);
       if (data && data.result && data.result.sessionId) {
         webuntisSessionId = data.result.sessionId;
       }
@@ -2523,10 +2539,7 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
     if (!ep.includes('a=')) ep += '&a=false';
     if (!ep.includes('s=')) ep += '&s=' + srv;
   }
-  let directUrl = `https://${srv}/WebUntis${ep}`;
-  if (webuntisSessionId && !directUrl.includes('jsessionid=') && !directUrl.includes('/api/')) {
-    directUrl = directUrl.replace('/WebUntis/', `/WebUntis/;jsessionid=${webuntisSessionId}/`);
-  }
+  const directUrl = `https://${srv}/WebUntis${ep}`;
 
   const endpoints = [];
   const isNative = isNativeApp();
@@ -2546,7 +2559,8 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
     try {
       const isDirect = epUrl.startsWith('https://' + srv);
       const headers = {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json, text/plain, */*',
         'User-Agent': 'WebUntis/Mobile (Android; de)'
       };
 
@@ -2556,9 +2570,19 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
         headers['X-Endpoint'] = endpoint;
       }
 
+      const tenantIdVal = (appData.config && appData.config.tenantId) || (sch === 'lwl-bk-soest' ? '5238400' : '');
+      const cookieParts = [];
+      if (tenantIdVal) {
+        headers['tenant-id'] = tenantIdVal;
+        cookieParts.push(`Tenant-Id=${tenantIdVal}`);
+      }
+      try { cookieParts.push(`schoolname=_${btoa(sch)}`); } catch (_) {}
       if (webuntisSessionId) {
         headers['X-JSESSIONID'] = webuntisSessionId;
-        headers['Cookie'] = `JSESSIONID=${webuntisSessionId}`;
+        cookieParts.push(`JSESSIONID=${webuntisSessionId}`);
+      }
+      if (cookieParts.length > 0) {
+        headers['Cookie'] = cookieParts.join('; ');
       }
       if (appData.config && appData.config.appSharedSecret) {
         headers['X-Untis-Secret'] = appData.config.appSharedSecret;
@@ -2567,7 +2591,6 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
       if (token && typeof token === 'string' && token.startsWith('eyJ')) {
         headers['Authorization'] = `Bearer ${token.trim()}`;
       }
-      headers['tenant-id'] = (appData.config && appData.config.tenantId) || '5238400';
       headers['x-webuntis-api-school-year-id'] = String((appData.schoolYear && appData.schoolYear.id) || 18);
 
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp && isDirect) {
@@ -2581,6 +2604,7 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
           });
           if (capRes.status >= 200 && capRes.status < 300) {
             if (typeof capRes.data === 'string') {
+              if (/^\s*<(?:!doctype|html)/i.test(capRes.data)) return null;
               try { return JSON.parse(capRes.data); } catch(e) { return capRes.data; }
             }
             return capRes.data;
@@ -2602,6 +2626,7 @@ async function callWebUntisRest(endpoint, token = null, method = 'GET', body = n
 
       if (res.ok) {
         const textData = await res.text();
+        if (/^\s*<(?:!doctype|html)/i.test(textData)) return null;
         try {
           return JSON.parse(textData);
         } catch (e) {
