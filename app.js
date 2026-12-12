@@ -10001,8 +10001,25 @@ function renderGradesView(fromSelect = false) {
 
   if (subjectsCountEl) subjectsCountEl.textContent = String(subjectCodes.length);
 
-  // Fächerkarten rendern
-  let html = '<h3 class="sr-only">Notenspiegel aller Schulfächer</h3><div class="grades-grid">';
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  // Fächerkarten rendern (auf- und zuklappbar als barrierefreies Akkordeon)
+  let html = `
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+      <h3 style="margin: 0; font-size: var(--font-size-lg); color: var(--text-primary);">Notenspiegel aller Schulfächer</h3>
+      ${subjectCodes.length > 0 ? `
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" style="min-height: 38px; padding: 6px 12px; font-size: 14px;" onclick="toggleAllGradeSubjects(true)">
+            <span class="emoji-icon" aria-hidden="true">🔽 </span>Alle Fächer aufklappen
+          </button>
+          <button type="button" class="btn btn-secondary" style="min-height: 38px; padding: 6px 12px; font-size: 14px;" onclick="toggleAllGradeSubjects(false)">
+            <span class="emoji-icon" aria-hidden="true">🔼 </span>Alle Fächer zuklappen
+          </button>
+        </div>
+      ` : ''}
+    </div>
+    <div class="grades-grid">`;
 
   if (subjectCodes.length === 0) {
     html += `
@@ -10036,12 +10053,17 @@ function renderGradesView(fromSelect = false) {
     const written = subjValid.filter(isWrittenExam);
     const oral = subjValid.filter(g => !isWrittenExam(g));
 
-    // Passende anstehende Klausuren aus dem Stundenplan/Kalender (strikt nach gewähltem Schuljahr filtern!)
+    // Nur wirklich ZUKÜNFTIGE anstehende Klausuren (bereits vergangene Klassenarbeiten ausschließen!)
     const upcomingExams = exams.filter(ex => {
-      if (!isMatchingSubject(ex.subject || ex.subjectCode, subj.code)) return false;
-      if (selectedSy === 'all') return true;
-      return getExamSchoolYear(ex) === selectedSy;
-    });
+      if (!ex || !isMatchingSubject(ex.subject || ex.subjectCode, subj.code)) return false;
+      if (selectedSy !== 'all' && getExamSchoolYear(ex) !== selectedSy) return false;
+      if (!ex.date) return false;
+      const dParts = String(ex.date).slice(0, 10).split('-');
+      if (dParts.length !== 3) return false;
+      const exDate = new Date(parseInt(dParts[0], 10), parseInt(dParts[1], 10) - 1, parseInt(dParts[2], 10));
+      if (isNaN(exDate.getTime())) return false;
+      return exDate >= todayStart;
+    }).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
     // Offizielle WebUntis-Zeugnisnote prüfen (nur im aktuellen Schuljahr oder 'all')
     let officialMarkDisplay = null;
@@ -10052,15 +10074,20 @@ function renderGradesView(fromSelect = false) {
       }
     }
 
+    const summaryDetailParts = [];
+    if (subjValid.length > 0) summaryDetailParts.push(`${subjValid.length} Note${subjValid.length === 1 ? '' : 'n'}`);
+    if (upcomingExams.length > 0) summaryDetailParts.push(`${upcomingExams.length} anstehende Klausur${upcomingExams.length === 1 ? '' : 'en'}`);
+    const summaryQuickInfo = summaryDetailParts.length > 0 ? ' • ' + summaryDetailParts.join(' • ') : '';
+
     html += `
-      <article class="grade-subject-card" role="article" aria-label="Fach ${escHtml(subj.fullName || subj.code)}, ${subjAvg ? 'Notendurchschnitt ' + subjAvg.replace('.', ',') : 'Keine Noten'}">
-        <div class="grade-subject-header">
-          <div>
-            <h3 class="grade-subject-title">
+      <details class="grade-subject-card accessible-accordion" style="padding: 0; overflow: hidden;">
+        <summary class="grade-subject-header accordion-summary" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; cursor: pointer; padding: 14px 16px; list-style-position: inside;">
+          <div style="flex: 1; min-width: 180px;">
+            <span class="grade-subject-title" style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span class="homework-subject">${escHtml(subj.code)}</span>
               ${displayName ? `<span class="sr-only">: </span><span class="grade-subject-name">${escHtml(displayName)}</span>` : ''}
-            </h3>
-            <div class="field-hint" style="margin-top: 4px;">
+            </span>
+            <div class="field-hint" style="margin-top: 4px; font-weight: normal;">
               ${subj.teacher ? `<span class="meta-item"><span class="emoji-icon" aria-hidden="true">👨‍🏫 </span>${escHtml(subj.teacher)}</span>` : ''}
               ${subj.teacher && subj.klasse ? ' • ' : ''}
               ${subj.klasse ? `<span class="meta-item"><span class="emoji-icon" aria-hidden="true">🏫 </span>Klasse ${escHtml(subj.klasse)}</span>` : ''}
@@ -10068,9 +10095,10 @@ function renderGradesView(fromSelect = false) {
                 <span class="meta-item"><span class="emoji-icon" aria-hidden="true">📅 </span>Schuljahr ${escHtml(selectedSy === 'all' ? 'Gesamthistorie' : selectedSy)}</span>
                 ${examTypesStr ? ` • <span class="meta-item"><span class="emoji-icon" aria-hidden="true">📋 </span>${escHtml(examTypesStr)}</span>` : ''}
               ` : ''}
+              ${summaryQuickInfo ? `<span>${escHtml(summaryQuickInfo)}</span>` : ''}
             </div>
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
             ${officialMarkDisplay ? `
               <span class="grade-average-badge" style="background: #15803d; color: #ffffff;" title="Offizielle Zeugnisnote: ${escHtml(officialMarkDisplay)}">
                 <span class="emoji-icon" aria-hidden="true">🏆 </span>${escHtml(officialMarkDisplay)}
@@ -10085,9 +10113,10 @@ function renderGradesView(fromSelect = false) {
               </span>
             `)}
           </div>
-        </div>
+        </summary>
 
-        <div style="padding: 10px 14px; background: var(--bg-surface-elevated); border-radius: var(--radius-sm); margin: 10px 0; font-size: 13.5px;">
+        <div class="accordion-content" style="padding: 14px 16px;">
+        <div style="padding: 10px 14px; background: var(--bg-surface-elevated); border-radius: var(--radius-sm); margin: 0 0 12px 0; font-size: 13.5px;">
           ${officialMarkDisplay ? `
             <div style="color: #15803d; font-weight: bold;">
               <span class="emoji-icon" aria-hidden="true">✅ </span>Offizielle Zeugnisnote aus Untis: <strong>${escHtml(officialMarkDisplay)}</strong>
@@ -10227,16 +10256,22 @@ function renderGradesView(fromSelect = false) {
           </div>
         ` : ''}
 
-        ${subjGrades.length === 0 && upcomingExams.length === 0 ? `
-          <p class="field-hint" style="padding: 6px 0;">Keine Noten oder Klausuren für dieses Fach im gewählten Schuljahr (${escHtml(selectedSy === 'all' ? 'Alle' : selectedSy)}) eingetragen.</p>
+        ${subjValid.length === 0 && upcomingExams.length === 0 ? `
+          <p class="field-hint" style="padding: 6px 0;">Keine Noten oder anstehenden Klausuren für dieses Fach im gewählten Schuljahr (${escHtml(selectedSy === 'all' ? 'Alle' : selectedSy)}) eingetragen.</p>
         ` : ''}
-
-      </article>
+        </div>
+      </details>
     `;
   });
 
   html += '</div>';
   container.innerHTML = html;
+}
+
+function toggleAllGradeSubjects(openState) {
+  const cards = document.querySelectorAll('#grades-list-container details.grade-subject-card');
+  cards.forEach(d => { d.open = !!openState; });
+  announceSR(openState ? 'Alle Schulfächer aufgeklappt.' : 'Alle Schulfächer zugeklappt.', 'polite');
 }
 
 function openAddGradeModal(examId) {
