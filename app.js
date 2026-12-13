@@ -9703,18 +9703,37 @@ function populateRealMessageRecipients(recipients) {
 
 function normalizeUntisRecipientList(data) {
   if (!data) return [];
-  const rawArr = Array.isArray(data)
-    ? data
-    : (data.recipients || data.users || data.persons || data.searchResults || data.items || []);
-  if (!Array.isArray(rawArr)) return [];
-  return rawArr
+  const flat = [];
+  if (Array.isArray(data)) {
+    data.forEach(item => {
+      if (item && Array.isArray(item.persons)) {
+        const groupRole = item.type === 'CLASS_TEACHERS' ? 'Klassenleitung' : (item.type === 'TEACHERS' ? 'Lehrkraft' : '');
+        item.persons.forEach(p => {
+          const tags = Array.isArray(p.tags) ? p.tags.filter(Boolean).join(', ') : '';
+          flat.push(Object.assign({}, p, { role: tags || groupRole }));
+        });
+      } else if (item) {
+        flat.push(item);
+      }
+    });
+  } else {
+    const rawArr = data.recipients || data.users || data.persons || data.searchResults || data.items || [];
+    if (Array.isArray(rawArr)) flat.push(...rawArr);
+  }
+  const teachersList = (typeof getTeachersList === 'function') ? getTeachersList() : (appData.teachers || []);
+  return flat
     .map(item => {
       const uid = item.userId || item.id || (item.user && item.user.id);
       if (!uid) return null;
-      const displayName = item.displayName || item.longName || item.name || [item.foreName, item.lastName].filter(Boolean).join(' ') || `Nutzer ${uid}`;
+      let displayName = item.displayName || item.longName || item.name || [item.foreName, item.lastName].filter(Boolean).join(' ') || `Nutzer ${uid}`;
+      displayName = String(displayName).trim();
+      const matchedT = teachersList.find(t => t.name && t.name.toUpperCase() === displayName.toUpperCase());
+      if (matchedT && matchedT.longName) {
+        displayName = `${matchedT.longName}${matchedT.foreName ? ', ' + matchedT.foreName : ''} (${matchedT.name})`;
+      }
       return {
         userId: Number(uid),
-        displayName: String(displayName).trim(),
+        displayName: displayName,
         type: String(item.type || 'PERSON').toUpperCase(),
         role: item.role || item.subtitle || ''
       };
@@ -9724,6 +9743,13 @@ function normalizeUntisRecipientList(data) {
 
 async function searchUntisMessageRecipients(query) {
   const q = String(query || '').trim();
+  if (!q) {
+    const staticRes = await callWebUntisRestDetailed('/api/rest/view/v1/messages/recipients/static/persons', null, 'GET');
+    if (staticRes.ok && staticRes.data) {
+      const list = normalizeUntisRecipientList(staticRes.data);
+      if (list.length > 0) return list;
+    }
+  }
   const ep = q
     ? `/api/rest/view/v1/messages/recipients/search?search=${encodeURIComponent(q)}`
     : '/api/rest/view/v1/messages/recipients/search?search=';
@@ -9767,7 +9793,8 @@ async function loadWebUntisMessagePermissionsAndRecipients() {
     const permRes = await callWebUntisRestDetailed('/api/rest/view/v1/messages/permissions', null, 'GET');
     if (permRes.ok && permRes.data && typeof permRes.data === 'object') {
       const p = permRes.data;
-      const canSend = !!(p.sendMessage || p.allowSendMessage || p.canSend || p.writeMessage);
+      const hasRecipientOpts = Array.isArray(p.recipientOptions) && p.recipientOptions.length > 0;
+      const canSend = !!(p.sendMessage || p.allowSendMessage || p.canSend || p.writeMessage || hasRecipientOpts);
       appData.messagePermissions = {
         checked: true,
         canSend: canSend,
@@ -10984,11 +11011,14 @@ function getCanteenData() {
       hasChanges = true;
     }
 
-    // Falls ein veralteter Stand aus September vorliegt, Stand-Text aktualisieren
-    if (hasChanges || !appData.canteen.lastUpdated || appData.canteen.lastUpdated.includes('13.09.2026')) {
+    // Nur wenn noch gar kein Stand vorhanden ist (oder Uralt-Stand September), Standard-Stand setzen
+    if (!appData.canteen.lastUpdated || appData.canteen.lastUpdated.includes('13.09.2026')) {
       if (DEFAULT_CANTEEN_DATA.lastUpdated) {
         appData.canteen.lastUpdated = DEFAULT_CANTEEN_DATA.lastUpdated;
       }
+      hasChanges = true;
+    }
+    if (hasChanges) {
       saveAppData();
     }
     return appData.canteen;

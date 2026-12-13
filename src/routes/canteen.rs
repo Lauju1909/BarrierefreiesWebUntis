@@ -259,8 +259,10 @@ pub fn parse_xlsx_bytes_to_week(file_bytes: &[u8], xlsx_url: &str, link_text: &s
     archive.by_name(&sheet_name).ok()?.read_to_string(&mut sheet_xml).ok()?;
 
     // 3. Extract cells into BTreeMap<row_num, HashMap<col_letter, text>>
+    // Important: exclude '/' in attribute match so self-closing empty cells like <c r="B5" s="12"/>
+    // do NOT swallow the following cell's tag and value.
     let mut sheet_data: BTreeMap<usize, HashMap<String, String>> = BTreeMap::new();
-    let re_c = Regex::new(r#"(?s)<c\b([^>]*)>(.*?)</c>"#).ok()?;
+    let re_c = Regex::new(r#"(?s)<c\b([^>/]*)>(.*?)</c>"#).ok()?;
     let re_ref = Regex::new(r#"r="([A-Za-z]+)(\d+)""#).ok()?;
     let re_type = Regex::new(r#"t="([^"]+)""#).ok()?;
     let re_v = Regex::new(r"(?s)<v[^>]*>(.*?)</v>").ok()?;
