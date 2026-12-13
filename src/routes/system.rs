@@ -215,16 +215,17 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
                 || exe_name.eq_ignore_ascii_case("Barrierefreies_WebUntis.exe");
 
             if is_app_binary {
+                // NUR offizielle GitHub-Release-Assets für exakt remote_ver laden
+                // (niemals eine veraltete EXE aus raw.githubusercontent.com/main!)
                 let candidate_urls = [
-                    format!(
-                        "https://github.com/{}/releases/download/v{}/Barrierefreies_WebUntis.exe",
-                        GITHUB_REPO, remote_ver
-                    ),
                     format!(
                         "https://github.com/{}/releases/download/v{}/Barrierefreies_Untis.exe",
                         GITHUB_REPO, remote_ver
                     ),
-                    format!("{}/Barrierefreies_WebUntis.exe?t={}", remote_base, ts),
+                    format!(
+                        "https://github.com/{}/releases/download/v{}/Barrierefreies_WebUntis.exe",
+                        GITHUB_REPO, remote_ver
+                    ),
                 ];
 
                 let temp_exe = state.data_dir.join("Barrierefreies_Untis_Update.exe");
@@ -251,11 +252,20 @@ pub async fn perform_auto_update(state: &AppState) -> Result<UpdateOutcome, Stri
                                                 let restart_exe = current_exe.clone();
                                                 tokio::spawn(async move {
                                                     tokio::time::sleep(Duration::from_millis(600)).await;
-                                                    let _ = tx.send(());
-                                                    tokio::time::sleep(Duration::from_millis(500)).await;
-                                                    let _ = std::process::Command::new(&restart_exe)
-                                                        .arg("--updated")
+                                                    // Detached Neustart VOR tx.send(()), damit Windows nach dem Beenden
+                                                    // zuverlässig 2 Sekunden wartet (Port 48250 frei) und die neue EXE startet.
+                                                    use std::os::windows::process::CommandExt;
+                                                    const CREATE_NO_WINDOW: u32 = 0x08000000;
+                                                    let exe_str = restart_exe.to_string_lossy().to_string();
+                                                    let cmd_line = format!(
+                                                        "ping -n 3 127.0.0.1 >nul & start \"\" \"{}\" --updated",
+                                                        exe_str
+                                                    );
+                                                    let _ = std::process::Command::new("cmd")
+                                                        .args(["/C", &cmd_line])
+                                                        .creation_flags(CREATE_NO_WINDOW)
                                                         .spawn();
+                                                    let _ = tx.send(());
                                                 });
                                                 break;
                                             } else {
