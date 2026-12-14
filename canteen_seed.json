@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "12.12.2026, 10:39 Uhr",
+  "lastUpdated": "14.12.2026, 21:45 Uhr",
   "source": "LWL-Von-Vincke-Schule Soest",
   "sourceUrl": "https://www.lwl-von-vincke-schule.de/de/aktuelles/speiseplane/",
   "weeks": [
@@ -626,7 +626,7 @@
       "kw": 50,
       "label": "Diese Woche: KW 50 (07.12. – 10.12.2026)",
       "dateRange": "07.12.2026 bis 10.12.2026",
-      "isCurrent": true,
+      "isCurrent": false,
       "days": [
         {
           "day": "Montag",
@@ -673,9 +673,9 @@
     {
       "weekId": "kw51",
       "kw": 51,
-      "label": "KW 51 (14.12. – 17.12.2026)",
+      "label": "Diese Woche: KW 51 (14.12. – 17.12.2026)",
       "dateRange": "14.12.2026 bis 17.12.2026",
-      "isCurrent": false,
+      "isCurrent": true,
       "days": [
         {
           "day": "Montag",
