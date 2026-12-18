@@ -1,8 +1,57 @@
 {
-  "lastUpdated": "14.12.2026, 21:45 Uhr",
+  "lastUpdated": "18.12.2026, 10:51 Uhr",
   "source": "LWL-Von-Vincke-Schule Soest",
   "sourceUrl": "https://www.lwl-von-vincke-schule.de/de/aktuelles/speiseplane/",
   "weeks": [
+    {
+      "weekId": "kw1",
+      "kw": 1,
+      "label": "KW 1 (29.12. – 01.01.2026)",
+      "dateRange": "29.12.2025 bis 01.01.2026",
+      "isCurrent": false,
+      "days": [
+        {
+          "day": "Montag",
+          "date": "29.12.2025",
+          "breakfast": "Gouda",
+          "menu1": "Anreise",
+          "menu2": "Anreise",
+          "menu3": "Anreise",
+          "extra": "",
+          "dinner": ""
+        },
+        {
+          "day": "Dienstag",
+          "date": "30.12.2025",
+          "breakfast": "Edamer",
+          "menu1": "Familienpizza\nvom\nStaffsnacks",
+          "menu2": "Familienpizza\nvom\nStaffsnacks",
+          "menu3": "Familienpizza\nvom\nStaffsnacks",
+          "extra": "",
+          "dinner": ""
+        },
+        {
+          "day": "Mittwoch",
+          "date": "31.12.2025",
+          "breakfast": "Tilsiter\nFruchtjoghurt oder Fruchtquark speise",
+          "menu1": "Döner Teller\nHähnchenfleisch, Salate,\nJoghurtsoße, scharfe Soße,\nFladenbrot G\nSchokocreme M,S",
+          "menu2": "Döner Teller\nHähnchenfleisch, Salate,\nJoghurtsoße, scharfe Soße,\nFladenbrot G\nSchokocreme M,S",
+          "menu3": "Nudel Bolognese G vegetarische Bolognesesoße A,C,H,S geriebener Hartkäse Salatbeilage Italiendressing C,D\nSchokocreme M,S",
+          "extra": "Eine Salattheke mit diversen Salaten und Dressinge, steht zur Selbstbedienung für Sie bereit",
+          "dinner": "Nudelsalat G,M,E"
+        },
+        {
+          "day": "Donnerstag",
+          "date": "01.01.2026",
+          "breakfast": "Butterkäse oder\nMaasdamer",
+          "menu1": "Erbsensuppe\nKartoffel, Möhren, Sellerie, Lauch\nBaguette G\nMettwurst G,C,D\nObst",
+          "menu2": "Erbsensuppe\nKartoffel, Möhren, Sellerie, Lauch\nBaguette G\nPutenbockwurst G,C,D\nObst",
+          "menu3": "Kartoffelsuppe\nKartoffel, Möhren, Sellerie, Lauch\nKürbiskerne und Brotcroutons\nBaguette\nObst",
+          "extra": "",
+          "dinner": "Geflügelfrisch wurst, Geflügel dauerwurst"
+        }
+      ]
+    },
     {
       "dateRange": "07.09. bis 10.09.2026",
       "days": [
