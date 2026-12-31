@@ -11060,41 +11060,42 @@ function getFullCanteenWeeksList(canteenData) {
   const currentKw = getISOWeekNumber(now);
   const currentYear = now.getFullYear();
 
-  const candidateKws = [
-    currentKw - 1,
-    currentKw,
-    currentKw + 1,
-    currentKw + 2,
-    currentKw + 3
-  ];
+  // Rolling -1..+3 weeks with proper year-wrap handling (e.g. KW 53 -> KW 1 of next year)
+  const slots = [];
+  const seenWids = new Set();
+  for (let offset = -1; offset <= 3; offset++) {
+    const d = new Date(now.getTime() + offset * 7 * 86400000);
+    const kw = getISOWeekNumber(d);
+    const yr = d.getFullYear();
+    const wid = 'kw' + kw;
+    if (!seenWids.has(wid)) {
+      seenWids.add(wid);
+      slots.push({ kw, year: yr, wid, offset });
+    }
+  }
 
   Object.keys(knownDict).forEach(wid => {
     const w = knownDict[wid];
-    if (typeof w.kw === 'number' && !candidateKws.includes(w.kw)) {
-      candidateKws.push(w.kw);
+    if (w && typeof w.kw === 'number' && !seenWids.has(wid)) {
+      seenWids.add(wid);
+      slots.push({ kw: w.kw, year: Number(w.year) || currentYear, wid, offset: 99 });
     }
   });
 
-  candidateKws.sort((a, b) => a - b);
+  slots.sort((a, b) => (a.year - b.year) || (a.kw - b.kw));
 
-  return candidateKws.map(kw => {
-    const wid = 'kw' + kw;
-    const range = getDateRangeOfKW(currentYear, kw);
-    const isCur = (kw === currentKw);
+  return slots.map(slot => {
+    const { kw, year, wid, offset } = slot;
+    const range = getDateRangeOfKW(year, kw);
+    const isCur = (kw === currentKw && offset === 0);
 
     let defaultLabel = 'Kalenderwoche ' + kw + ' (' + range + ')';
     if (isCur) {
       defaultLabel = 'Diese Woche (KW ' + kw + ': ' + range + ')';
-    } else if (kw === currentKw - 1) {
+    } else if (offset === -1) {
       defaultLabel = 'Vorige Woche (KW ' + kw + ': ' + range + ')';
-    } else if (kw === currentKw + 1) {
+    } else if (offset === 1) {
       defaultLabel = 'Nächste Woche (KW ' + kw + ': ' + range + ')';
-    }
-
-    if (kw === 43 || kw === 44) {
-      if (!defaultLabel.includes('Herbstferien')) {
-        defaultLabel += ' - Herbstferien NRW';
-      }
     }
 
     if (knownDict[wid]) {
@@ -11103,6 +11104,7 @@ function getFullCanteenWeeksList(canteenData) {
       return {
         weekId: wid,
         kw: kw,
+        year: k.year || year,
         label: isCur ? ('Diese Woche (KW ' + kw + ': ' + (k.dateRange || range) + ')') : (k.label || defaultLabel),
         dateRange: k.dateRange || range,
         isCurrent: isCur,
@@ -11114,6 +11116,7 @@ function getFullCanteenWeeksList(canteenData) {
     return {
       weekId: wid,
       kw: kw,
+      year: year,
       label: defaultLabel,
       dateRange: range,
       isCurrent: isCur,

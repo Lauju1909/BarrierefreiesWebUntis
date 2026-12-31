@@ -1,10 +1,11 @@
 {
-  "version": "1.9.61",
+  "version": "1.9.62",
   "name": "Barrierefreies Untis",
-  "buildDate": "2026-12-13",
+  "buildDate": "2026-12-31",
   "repository": "https://github.com/Lauju1909/BarrierefreiesWebUntis",
   "executable": "Barrierefreies_WebUntis.exe",
   "features": [
+    "LWL-Speiseplan jetzt über den eigenen Contabo-Server (mit 3-Stufen-Excel-Resilienz & automatischem KI-Notfall-Parser, falls LWL das Excel-Layout ändert) + automatische, jahreswechsel-sichere Wochen-Anpassung (KW 53 -> KW 1)!",
     "100% dynamischer Klassenfilter für alle Schülerinnen und Schüler: Es wird garantiert nur noch die eigene, aktive Klasse angezeigt (Hausaufgaben, Klassenbuch, Stundenplan, Prüfungen). Alle festen Blacklists und Lehrerfilter wurden entfernt, sodass für jede beliebige Klasse der Unterricht und die Aufgaben perfekt und fehlerfrei funktionieren.",
     "Beseitigung des Mehrfachfenster-Problems beim Auto-Update: Ein Fehler im Hintergrunddienst wurde behoben, bei dem nach automatischen Aktualisierungen zusätzliche Browserfenster geöffnet wurden.",
     "Vollständige Zwei-Wege-Synchronisation von Hausaufgaben & Erledigt-Haken für Android: Direkter REST-API-Fallback für Mobilgeräte hinzugefügt, sodass auf dem Smartphone abgehakte Hausaufgaben sofort in der Internet-Cloud gesichert werden und nahtlos mit dem PC synchron bleiben.",

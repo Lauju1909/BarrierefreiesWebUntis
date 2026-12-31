@@ -68,16 +68,49 @@ pub async fn get_or_update_canteen(state: &AppState, force: bool) -> String {
         .or_else(|| serde_json::from_slice(CANTEEN_SEED).ok())
         .unwrap_or_else(|| json!({ "source": "LWL-Von-Vincke-Schule Soest & BBW Soest", "weeks": [] }));
 
-    // 1. Try live crawl directly from official LWL school website (.xlsx files)
+    // 0. PRIMARY: Fetch pre-parsed, Excel-resilient & KI-backed Speiseplan directly from Lauju Contabo Server
     let mut live_updated = false;
-    if let Some((source_name, source_url, crawled_weeks)) = crawl_live_lwl_canteen(state).await {
-        if !crawled_weeks.is_empty() {
-            merge_weeks_into_value(&mut base_json, crawled_weeks);
-            base_json["source"] = Value::String(source_name);
-            base_json["sourceUrl"] = Value::String(source_url);
-            base_json["lastUpdated"] = Value::String(Local::now().format("%d.%m.%Y, %H:%M Uhr").to_string());
-            live_updated = true;
-            state.log_untis("Canteen updated live from official LWL XLSX plans.");
+    let ts_server = chrono::Utc::now().timestamp_millis();
+    let server_url = format!(
+        "https://lauju.185-133-50-189.sslip.io/speiseplan/canteen.json?t={}",
+        ts_server
+    );
+    if let Ok(resp) = state.http_client.get(&server_url).send().await {
+        if resp.status().is_success() {
+            if let Ok(text) = resp.text().await {
+                if let Ok(srv_val) = serde_json::from_str::<Value>(&text) {
+                    if let Some(srv_weeks) = srv_val.get("weeks").and_then(|w| w.as_array()) {
+                        if !srv_weeks.is_empty() {
+                            base_json["weeks"] = Value::Array(srv_weeks.clone());
+                            if let Some(s) = srv_val.get("source").and_then(|v| v.as_str()) {
+                                base_json["source"] = Value::String(s.to_string());
+                            }
+                            if let Some(su) = srv_val.get("sourceUrl").and_then(|v| v.as_str()) {
+                                base_json["sourceUrl"] = Value::String(su.to_string());
+                            }
+                            if let Some(lu) = srv_val.get("lastUpdated").and_then(|v| v.as_str()) {
+                                base_json["lastUpdated"] = Value::String(lu.to_string());
+                            }
+                            live_updated = true;
+                            state.log_untis("Canteen updated via Lauju Contabo Speiseplan-Server.");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 1. Fallback: Try live crawl directly from official LWL school website (.xlsx files)
+    if !live_updated {
+        if let Some((source_name, source_url, crawled_weeks)) = crawl_live_lwl_canteen(state).await {
+            if !crawled_weeks.is_empty() {
+                merge_weeks_into_value(&mut base_json, crawled_weeks);
+                base_json["source"] = Value::String(source_name);
+                base_json["sourceUrl"] = Value::String(source_url);
+                base_json["lastUpdated"] = Value::String(Local::now().format("%d.%m.%Y, %H:%M Uhr").to_string());
+                live_updated = true;
+                state.log_untis("Canteen updated live from official LWL XLSX plans.");
+            }
         }
     }
 
